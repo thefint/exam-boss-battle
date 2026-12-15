@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exam Boss Battle</title>
+<meta name="claude:search" content="A browser quiz game for Leaving Cert Biology revision where you fight four bosses: enzymes, cell structure, cell transport and cell division. Pick the right answer to damage the boss, wrong answers cost you a heart, and the marking-scheme answer is shown after every question. Dark arcade look with drawn monster bosses, like a quiz RPG or trivia battle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#14162b;--panel:#1f2240;--panel2:#2a2e55;--ink:#f3f1ff;--mute:#a9acd0;--good:#3ddc84;--bad:#ff5a5f;--gold:#ffd23f;--boss:#ff8a3d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;color:inherit}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.hidden{display:none!important}
+header.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+header.top h1{font-size:clamp(26px,5vw,44px);color:var(--gold);text-shadow:3px 3px 0 #000}
+header.top p{margin:0;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.card{background:var(--panel);border-radius:18px;padding:14px;text-align:start;display:flex;flex-direction:column;gap:8px;border:3px solid transparent;transition:transform .15s}
+.card:hover{transform:translateY(-3px);border-color:var(--c)}
+.card svg{width:100%;height:150px}
+.card h3{font-size:20px;color:var(--c)}
+.card .t{color:var(--mute);font-size:14px}
+.card .st{font-weight:800;font-size:14px}
+.intro{background:var(--panel);border-radius:18px;padding:14px 18px;margin-bottom:14px;color:var(--mute)}
+.intro b{color:var(--ink)}
+/* arena */
+.arena{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:start}
+@media(max-width:780px){.arena{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border-radius:18px;padding:14px;position:relative;overflow:hidden}
+.stage svg.boss{width:100%;height:clamp(180px,32vh,300px);display:block}
+.bossname{font-size:22px;color:var(--boss)}
+.bar{height:18px;background:#0c0d1c;border-radius:9px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--boss);transition:width .4s}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.hearts{font-size:24px;letter-spacing:2px;color:var(--bad)}
+.hearts .gone{color:#3a3d63}
+.combo{font-family:Bungee;color:var(--gold)}
+.float{position:absolute;left:50%;top:35%;transform:translateX(-50%);font-family:Bungee;font-size:34px;pointer-events:none;animation:up 1s forwards;text-shadow:2px 2px 0 #000}
+@keyframes up{to{transform:translate(-50%,-70px);opacity:0}}
+#bwrap{position:relative}
+#cracks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 2px #000)}
+#cracks g{opacity:0;transition:opacity .3s}
+.dmg1 #crk1,.dmg2 #crk1,.dmg2 #crk2{opacity:.9}
+.hurt svg.boss{animation:hurt .55s}
+@keyframes hurt{0%{filter:brightness(3) saturate(0)}12%{transform:translate(-16px,6px) rotate(-7deg) scale(.9,1.08)}25%{filter:sepia(1) saturate(8) hue-rotate(-40deg)}38%{transform:translate(14px,-4px) rotate(6deg) scale(1.05,.95)}60%{transform:translate(-6px,0) rotate(-2deg);filter:none}100%{transform:none}}
+.lunge svg.boss{animation:lunge .5s}
+@keyframes lunge{35%{transform:scale(1.22) translateY(16px)}70%{transform:scale(.97)}}
+.ko svg.boss{animation:ko 1.1s forwards}
+@keyframes ko{25%{transform:scale(1.12) rotate(-8deg);filter:brightness(3)}100%{transform:scale(.15) rotate(220deg);opacity:0}}
+.low svg.boss{filter:saturate(.55) brightness(.85)}
+.slash{position:absolute;left:12%;top:48%;width:76%;height:9px;border-radius:5px;background:linear-gradient(90deg,transparent,#fff,transparent);box-shadow:0 0 20px #fff;transform:rotate(-24deg) scaleX(0);animation:slash .4s ease-out forwards;pointer-events:none}
+.slash.b{transform:rotate(24deg) scaleX(0);animation-name:slash2;animation-delay:.08s}
+@keyframes slash{50%{transform:rotate(-24deg) scaleX(1);opacity:1}100%{transform:rotate(-24deg) scaleX(1.1);opacity:0}}
+@keyframes slash2{50%{transform:rotate(24deg) scaleX(1);opacity:1}100%{transform:rotate(24deg) scaleX(1.1);opacity:0}}
+.spark{position:absolute;left:50%;top:50%;width:11px;height:11px;margin:-5px;border-radius:50%;background:var(--c);pointer-events:none;animation:spark .7s ease-out forwards}
+@keyframes spark{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.stage.quake{animation:quake .35s}
+@keyframes quake{25%{transform:translate(4px,-3px)}50%{transform:translate(-4px,3px)}75%{transform:translate(3px,2px)}}
+.bar i.flashbar{animation:fb .4s}
+@keyframes fb{30%{background:#fff}}
+.score{font-family:Bungee;font-size:24px;color:var(--gold)}
+.scorerow{margin-top:4px}
+.big{font-size:52px!important}
+.float.sc{left:auto;right:14px;top:auto;bottom:44px;transform:none;font-size:20px;color:var(--gold);animation:up2 1s forwards}
+@keyframes up2{to{transform:translateY(-40px);opacity:0}}
+.hit{animation:shake .4s}
+@keyframes shake{20%{transform:translateX(-10px) rotate(-3deg)}40%{transform:translateX(10px) rotate(3deg)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+.flash{animation:flash .5s}
+@keyframes flash{30%{background:#5a1420}}
+.idle{animation:bob 2.6s ease-in-out infinite;transform-origin:center}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.qbox{background:var(--panel);border-radius:18px;padding:16px}
+.qmeta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--mute);font-size:14px}
+.q{font-size:19px;font-weight:800;margin:10px 0 14px}
+.opts{display:grid;gap:10px}
+.opt{background:var(--panel2);text-align:start;padding:12px 14px;display:flex;gap:10px;align-items:flex-start}
+.opt:hover:not(:disabled){background:#363b6e}
+.opt kbd{font-family:Bungee;color:var(--boss);flex:none}
+.opt.right{background:#155c3a;outline:2px solid var(--good)}
+.opt.wrong{background:#6a1d28;outline:2px solid var(--bad)}
+.opt:disabled{cursor:default}
+.pic svg,.graph{width:100%;display:block;border-radius:12px;background:#fbfaf4}
+.pic svg{max-height:240px;margin-bottom:6px}
+#pgraph{touch-action:manipulation;cursor:crosshair;margin-top:8px}
+.plot table{border-collapse:collapse;font-size:14px;margin-top:4px}
+.plot th,.plot td{border:1px solid #3a3d63;padding:4px 10px;text-align:center}
+.plot th{text-align:start;color:var(--mute);font-weight:700}
+.hint{color:var(--mute);font-size:14px;margin:8px 0 0}
+.pin{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pin label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);width:92px}
+.pin input{font:inherit;font-size:16px;padding:6px 8px;border-radius:8px;border:1px solid #3a3d63;background:#0f1124;color:var(--ink);min-height:40px}
+#check h2{font-size:26px;margin:18px 0 8px}
+.cq{background:var(--panel);border-radius:14px;padding:12px 14px;margin-top:10px}
+.cq .q{font-size:17px;margin:4px 0 8px}
+.cq ol{margin:0 0 8px;padding-inline-start:22px}
+.cq li.ok{color:var(--good);font-weight:800}
+.cq .pic svg,.cq .graph{max-width:420px}
+.namebar{align-items:center}
+.namebar label{color:var(--mute);font-weight:700}
+.namebar input{font:inherit;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid #3a3d63;background:#0f1124;color:var(--ink);min-height:44px;width:min(100%,260px)}
+#board table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:14px;overflow:hidden;margin-top:10px}
+#board th,#board td{padding:10px 12px;text-align:start;border-bottom:1px solid #2f3360}
+#board th{color:var(--mute);font-size:14px}
+#board td.n{font-family:Bungee;color:var(--gold)}
+#board tr:first-child+tr td.n{font-size:20px}
+.pups{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.pu{background:#0f1124;border:2px solid var(--gold);color:var(--gold);font-family:Bungee;font-size:14px;padding:0 14px}
+.pu:disabled{opacity:.3;cursor:default}
+.opt.gone{opacity:.25}
+#weakbtn:disabled{opacity:.5;cursor:default}
+.ms{margin-top:14px;background:#0f1124;border-left:5px solid var(--gold);border-radius:10px;padding:12px 14px}
+.ms h4{margin:0 0 4px;font-family:Bungee;font-weight:400;color:var(--gold);font-size:15px}
+.ms p{margin:0}
+.src{display:block;margin-top:8px;font-size:13px;color:var(--mute)}
+.guess{color:#ffb86b}
+.btn{background:var(--boss);color:#14162b;font-weight:800;padding:0 22px}
+.btn.alt{background:var(--panel2);color:var(--ink)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.end{background:var(--panel);border-radius:18px;padding:20px;text-align:center}
+.end h2{font-size:clamp(30px,6vw,50px);margin-bottom:8px}
+.end .actions{justify-content:center}
+.review{text-align:start;margin-top:16px}
+.review div{background:#0f1124;border-radius:10px;padding:10px 12px;margin-top:8px}
+.review b{display:block}
+footer{color:var(--mute);font-size:13px;margin-top:20px;text-align:center}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+  <div><h1>Exam Boss Battle</h1><p>5th Year Biology · Christmas revision</p></div>
+  <button class="btn alt hidden" id="back">← All bosses</button>
+</header>
+
+<section id="menu">
+  <div class="intro"><b>How it works:</b> pick a boss. Every right answer hits the boss and scores points: answer fast for a speed bonus, and get 3 in a row for a combo multiplier. Every wrong answer costs you a heart, and you have 5. After each question you see the marking-scheme answer, so read it before you move on. Some questions have diagrams, and each boss (except the Overlord) has graph challenges: plot the data, then answer questions about your graph. Each fight you get one 50/50 (removes two wrong answers) and one Heal (gets a heart back). Questions you get wrong are saved for weak-spot mode. Keys 1 to 4 pick an answer, Enter goes on.</div>
+  <div class="grid" id="bosses"></div>
+  <div class="actions"><button class="btn" id="weakbtn" style="background:#ff5a5f"></button></div>
+  <div class="actions namebar"><label for="pname">Your name</label><input id="pname" maxlength="24" placeholder="Type a nickname" autocomplete="nickname"></div>
+  <div class="actions"><button class="btn alt" id="checkbtn">Check all the questions and answers</button><button class="btn hidden" id="lbbtn">Leaderboard (only you can see this)</button></div>
+</section>
+
+<section id="check" class="hidden"></section>
+<section id="board" class="hidden"></section>
+
+<section id="fight" class="hidden">
+  <div class="arena">
+    <div class="stage" id="stage">
+      <div class="row"><h2 class="bossname" id="bname"></h2><span class="combo" id="combo"></span></div>
+      <div class="bar"><i id="bhp"></i></div>
+      <div id="bwrap"><div id="bsvg"></div><svg id="cracks" viewBox="0 0 300 220"><g id="crk1"><path d="M120 60l18 22-10 14 16 18"/><path d="M138 82l14-6"/></g><g id="crk2"><path d="M190 120l-16 14 8 16-14 20"/><path d="M174 134l-14-4"/><path d="M90 140l16-6 6 14"/></g></svg></div>
+      <div class="row"><span>You</span><span class="hearts" id="hearts"></span></div>
+      <div class="row scorerow"><span>Score</span><span class="score" id="score">0</span></div>
+    </div>
+    <div class="qbox">
+      <div class="qmeta"><span id="qcount"></span><span id="qtopic"></span></div>
+      <div class="pic hidden" id="qpic"></div>
+      <div class="q" id="qtext"></div>
+      <div class="plot hidden" id="plot"><div class="scroll" id="ptable"></div><p class="hint">Tap the graph to place each point (it snaps to the nearest grid line), or type the values.</p><div id="pgraph"></div><div class="pin" id="pinputs"></div><div class="actions"><button class="btn" id="pcheck">Check my graph</button></div></div>
+      <div class="pups" id="pups"><button class="pu" id="pu5050">50/50</button><button class="pu" id="puheal">Heal +♥</button></div>
+      <div class="opts" id="opts"></div>
+      <div class="ms hidden" id="ms"><h4 id="mshead">Marking scheme</h4><p id="mstext"></p><span class="src" id="mssrc"></span></div>
+      <div class="actions"><button class="btn hidden" id="next">Next question →</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="end" class="hidden"><div class="end" id="endbox"></div></section>
+
+<footer>Questions and answers come from the 5th Yr Christmas Exam 2026 marking scheme and the Transport Across Membranes test marking scheme, with content from the Enzymes and Biomolecules PowerPoints and the reducing-sugars method sheet. Diagrams are drawn for the game. Questions and data marked "written from success criteria" are not from a marking scheme.</footer>
+</main>
+
+<script>
+{
+const XMAS='Christmas Exam 2026, marking scheme';
+const TRANS='Transport Across Membranes test, marking scheme';
+const SC='Written from the success criteria, not a marking scheme: check with your notes';
+
+const SVG={
+enzyme:c=>`<svg viewBox="0 0 300 220"><g class="idle"><path d="M150 25a85 85 0 1 0 78 118l-48-23 0-28 48-22A85 85 0 0 0 150 25z" fill="${c}" stroke="#000" stroke-width="5"/><rect x="232" y="88" width="34" height="34" rx="6" fill="#ffd23f" stroke="#000" stroke-width="4" transform="rotate(12 249 105)"/><path d="M98 78l32 14M182 78l-32 14" stroke="#000" stroke-width="7" stroke-linecap="round"/><circle cx="114" cy="100" r="11" fill="#fff" stroke="#000" stroke-width="4"/><circle cx="166" cy="100" r="11" fill="#fff" stroke="#000" stroke-width="4"/><circle cx="117" cy="102" r="5"/><circle cx="163" cy="102" r="5"/><path d="M105 150q35-22 70 0" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round"/><path d="M112 150l8 12 8-14 8 14 8-14 8 14 8-12" fill="#fff" stroke="#000" stroke-width="3"/><text x="40" y="210" font-family="Bungee" font-size="14" fill="#a9acd0">active site →</text></g></svg>`,
+cell:c=>`<svg viewBox="0 0 300 220"><g class="idle"><ellipse cx="150" cy="112" rx="132" ry="96" fill="${c}" fill-opacity=".35" stroke="${c}" stroke-width="8"/><ellipse cx="150" cy="112" rx="122" ry="86" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="6 6"/><ellipse cx="62" cy="150" rx="26" ry="13" fill="#ff8a3d" stroke="#000" stroke-width="3" transform="rotate(-20 62 150)"/><path d="M44 152q6-8 10 0t10 0t10 0" fill="none" stroke="#000" stroke-width="2" transform="rotate(-20 62 150)"/><ellipse cx="238" cy="70" rx="22" ry="11" fill="#ff8a3d" stroke="#000" stroke-width="3" transform="rotate(25 238 70)"/><path d="M200 160q20-14 40 0q-20 10-40 0" fill="none" stroke="#000" stroke-width="3"/><path d="M204 172q18-10 32 0" fill="none" stroke="#000" stroke-width="3"/><g fill="#000"><circle cx="90" cy="60" r="3"/><circle cx="100" cy="54" r="3"/><circle cx="215" cy="120" r="3"/><circle cx="120" cy="175" r="3"/><circle cx="132" cy="180" r="3"/></g><circle cx="150" cy="104" r="48" fill="#e9e4ff" stroke="#000" stroke-width="5"/><circle cx="150" cy="104" r="26" fill="#7b2ff7"/><circle cx="150" cy="104" r="12" fill="#000"/><circle cx="142" cy="96" r="5" fill="#fff"/><path d="M104 70l40 14M196 70l-40 14" stroke="#000" stroke-width="7" stroke-linecap="round"/></g></svg>`,
+transport:c=>`<svg viewBox="0 0 300 220"><g class="idle"><ellipse cx="150" cy="115" rx="110" ry="80" fill="${c}" stroke="#000" stroke-width="5"/><ellipse cx="150" cy="115" rx="60" ry="36" fill="#000" fill-opacity=".18"/><circle cx="122" cy="98" r="13" fill="#fff" stroke="#000" stroke-width="4"/><circle cx="178" cy="98" r="13" fill="#fff" stroke="#000" stroke-width="4"/><circle cx="125" cy="101" r="6"/><circle cx="175" cy="101" r="6"/><path d="M118 140q32 18 64 0" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round"/><g fill="#8ecbff" stroke="#000" stroke-width="3"><path d="M34 40q8 14 0 20q-8-6 0-20z"/><path d="M268 50q8 14 0 20q-8-6 0-20z"/><path d="M262 178q8 14 0 20q-8-6 0-20z"/><path d="M40 170q8 14 0 20q-8-6 0-20z"/></g><g stroke="#ffd23f" stroke-width="5" stroke-linecap="round" fill="none"><path d="M50 60l22 18m0 0l-3-10m3 10l-10-2"/><path d="M250 64l-22 18m0 0l10-2m-10 2l3-10"/></g><text x="112" y="40" font-family="Bungee" font-size="16" fill="#8ecbff">H₂O</text></g></svg>`,
+division:c=>`<svg viewBox="0 0 300 220"><g class="idle"><path d="M150 50c-30-40-130-30-130 60s100 100 130 60c30 40 130 30 130-60S180 10 150 50z" fill="${c}" stroke="#000" stroke-width="5"/><path d="M150 52v116" stroke="#000" stroke-width="3" stroke-dasharray="8 6"/><g stroke="#000" stroke-width="7" stroke-linecap="round"><path d="M60 70l20 8M118 70l-20 8M182 70l20 8M240 70l-20 8"/></g><g fill="#fff" stroke="#000" stroke-width="4"><circle cx="76" cy="92" r="10"/><circle cx="104" cy="92" r="10"/><circle cx="196" cy="92" r="10"/><circle cx="224" cy="92" r="10"/></g><g><circle cx="79" cy="94" r="4"/><circle cx="101" cy="94" r="4"/><circle cx="199" cy="94" r="4"/><circle cx="221" cy="94" r="4"/></g><path d="M72 128q18-12 36 0M192 128q18 12 36 0" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"/><g stroke="#ffd23f" stroke-width="6" stroke-linecap="round"><path d="M70 150l14 20M84 150l-14 20M100 148l10 16M110 148l-10 16"/><path d="M200 150l14 20M214 150l-14 20M230 148l10 16M240 148l-10 16"/></g></g></svg>`
+,bio:c=>`<svg viewBox="0 0 300 220"><g class="idle"><path d="M150 18l92 50v100l-92 50-92-50V68z" fill="${c}" stroke="#000" stroke-width="5" stroke-linejoin="round"/><text x="150" y="44" text-anchor="middle" font-family="Bungee" font-size="16" fill="#000">O</text><g fill="#000" font-family="Bungee" font-size="13"><text x="232" y="64">CH₂OH</text><text x="20" y="190">OH</text><text x="250" y="190">OH</text></g><path d="M100 80l34 14M200 80l-34 14" stroke="#000" stroke-width="7" stroke-linecap="round"/><circle cx="118" cy="104" r="12" fill="#fff" stroke="#000" stroke-width="4"/><circle cx="182" cy="104" r="12" fill="#fff" stroke="#000" stroke-width="4"/><circle cx="121" cy="106" r="5"/><circle cx="179" cy="106" r="5"/><rect x="112" y="140" width="76" height="22" rx="6" fill="#fff" stroke="#000" stroke-width="4"/><path d="M131 140v22M150 140v22M169 140v22" stroke="#000" stroke-width="3"/></g></svg>`
+,weak:c=>`<svg viewBox="0 0 300 220"><g class="idle"><path d="M80 200V100a70 70 0 0 1 140 0v100l-23-18-23 18-24-18-24 18-23-18z" fill="${c}" stroke="#000" stroke-width="5" stroke-linejoin="round"/><path d="M118 92l26 12M182 92l-26 12" stroke="#000" stroke-width="7" stroke-linecap="round"/><circle cx="128" cy="116" r="11" fill="#fff" stroke="#000" stroke-width="4"/><circle cx="172" cy="116" r="11" fill="#fff" stroke="#000" stroke-width="4"/><circle cx="130" cy="118" r="5"/><circle cx="170" cy="118" r="5"/><path d="M126 152q24-14 48 0" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round"/><text x="150" y="62" text-anchor="middle" font-family="Bungee" font-size="34" fill="#000">✗</text></g></svg>`
+};
+
+const BOSSES=[
+{id:'enzymes',name:'The Catalase Colossus',topic:'Enzymes',color:'#ff8a3d',art:'enzyme',tag:'Denatures on contact. Speeds up your doom.',qs:[
+['What is meant by the term metabolism?',['The sum of all chemical reactions taking place in a living cell or organism','Only the reactions that break food down to release energy','The building of large molecules from small ones','The movement of molecules into and out of a cell'],'The sum of all chemical reactions occurring in a living cell/organism.',XMAS+', Q5(c)(i)'],
+['What is the role of anabolic reactions in cells?',['They build large, complex molecules from smaller, simpler ones and need energy (ATP)','They break large molecules into smaller ones and release energy','They speed up all reactions without needing enzymes','They only take place in the mitochondria'],'Builds large, complex molecules from smaller, simpler molecules; requires energy (ATP). Example: photosynthesis / protein synthesis / DNA replication.',XMAS+', Q5(c)(ii)'],
+['Which of these is an example of an anabolic reaction?',['Photosynthesis','Digestion of starch','Breakdown of hydrogen peroxide by catalase','Respiration'],'Example of anabolic reaction: photosynthesis / protein synthesis / DNA replication.',XMAS+', Q5(c)(ii)'],
+['State the exact cellular location at which enzymes are manufactured.',['Ribosomes','Nucleus','Golgi apparatus','Mitochondria'],'Ribosomes.',XMAS+', Q5(c)(iii)'],
+['Catalase activity (cm³/min) at pH 4, 6, 8, 10, 12 was 0.5, 0.7, 1.1, 0.6, 0. What is the optimum pH?',['pH 8','pH 6','pH 10','pH 12'],'pH 8 (accept 7.8 to 8.2 depending on the curve peak).',XMAS+', Q5(a)(iii)'],
+['Why was there no catalase activity at pH 12?',['The extreme pH denatured the enzyme, changing the shape of the active site so hydrogen peroxide can no longer bind','All the hydrogen peroxide had already been used up','The enzyme works too fast at pH 12 to measure','At pH 12 the enzyme becomes a different enzyme'],'Extreme alkaline pH denatures the enzyme (breaks bonds holding its 3D tertiary structure), changing the shape of the active site so hydrogen peroxide can no longer bind.',XMAS+', Q5(a)(iv)'],
+['Why is the initial rate of catalase activity faster at 45°C than at 25°C?',['Enzyme and substrate molecules have more kinetic energy, so there are more frequent successful collisions','The enzyme is denatured at 45°C','There is more substrate at 45°C','Oxygen is less soluble at 25°C'],'At 45°C enzyme and substrate molecules have higher kinetic energy, moving faster and resulting in more frequent successful collisions.',XMAS+', Q5(b)(ii)'],
+['For long-term industrial use of the bacterial catalase, which temperature was recommended and why?',['25°C, because of lower energy costs and the enzyme stays stable longer without risk of denaturation','45°C, because the reaction finishes sooner','45°C, because enzymes never denature in industry','25°C, because the enzyme makes more oxygen in total'],'Temperature: 25°C. Reason: lower heating/energy costs, or the enzyme remains stable longer without risk of thermal denaturation over extended periods.',XMAS+', Q5(b)(iii)'],
+['What is meant by an immobilised enzyme?',['An enzyme physically trapped or attached to an inert, insoluble support (e.g. sodium alginate beads) so it cannot move freely','An enzyme that has been denatured by heat','An enzyme that only works at one temperature','An enzyme that cannot bind to its substrate'],'Enzymes are physically trapped/attached to an inert, insoluble support material (e.g. sodium alginate beads) so they cannot move freely.',XMAS+', Q5(b)(iv)'],
+['Which is a named use of an immobilised enzyme in the food industry?',['Lactase, breaking lactose into glucose and galactose to make lactose-free milk','Catalase breaking down hydrogen peroxide in liver cells','Pepsin digesting protein in the stomach','Amylase in saliva digesting starch'],'Lactase (lactose to glucose and galactose for lactose-free milk), or glucose isomerase (glucose to fructose), or penicillin acylase (semi-synthetic penicillins, pharmaceutical).',XMAS+', Q5(b)(v)'],
+['Which describes the induced fit model of enzyme action?',['The active site is flexible and changes shape slightly to fit snugly around the substrate, forming an enzyme-substrate complex','The active site is a rigid, exact match for the substrate, like a lock and key','The substrate changes the enzyme permanently','The enzyme is used up once the products are released'],'The active site is flexible and not an exact rigid match. When the substrate binds, the enzyme changes shape slightly to fit snugly around it (enzyme-substrate complex). This stresses bonds in the substrate, products are released and the enzyme returns to its original shape.',XMAS+', Q5(c)(iv)'],
+['Using the induced fit model, why is enzyme activity reduced at very high temperatures?',['Heat breaks the weak bonds in the enzyme, permanently distorting the active site (denaturation) so it can no longer mould around the substrate','Heat makes the substrate too big for the active site','Heat makes the enzyme move too slowly','High temperature turns the enzyme into a carbohydrate'],'High thermal energy breaks weak hydrogen/ionic bonds within the enzyme, altering the 3D shape of the active site (denaturation). The active site is permanently distorted, so it can no longer mould around or bind to the substrate.',XMAS+', Q5(c)(v)'],
+['To which group of biomolecules do enzymes belong?',['Proteins (they are globular in shape)','Carbohydrates','Lipids','Vitamins'],'Enzymes are proteins, with a globular (folded, roughly round) shape.',SC,1]
+]},
+{id:'cell',name:'The Organelle Overlord',topic:'Cell structure',color:'#2ec4b6',art:'cell',tag:'All-seeing nucleus. Rough around the edges.',qs:[
+['A structure surrounds and is connected to the nucleus, and some parts have ribosomes attached. Name it.',['Rough endoplasmic reticulum','Golgi apparatus','Mitochondrion','Cell membrane'],'Endoplasmic reticulum (ER) / rough endoplasmic reticulum (RER).',XMAS+', Q1(a)(i)'],
+['What is the function of the endoplasmic reticulum?',['Synthesis, transport, folding and modification of proteins (lipids if smooth ER)','Releasing energy in respiration','Controlling the activities of the cell','Photosynthesis'],'Synthesis / transport / folding / modification of proteins (or lipids if SER).',XMAS+', Q1(a)(ii)'],
+['State the function of ribosomes.',['Protein synthesis (making proteins)','Making lipids','Storing water','Breaking down old organelles'],'Protein synthesis (making proteins).',XMAS+', Q1(a)(iii)'],
+['A protein spans the cell membrane and lets substances pass through it. What type of protein is it?',['A channel or carrier (transport) protein','An enzyme in the cytoplasm','A glycoprotein in the cell wall','A ribosomal protein'],'Channel protein / carrier protein / transport protein / intrinsic (integral) protein.',XMAS+', Q1(b)(i)'],
+['What type of biomolecule makes up the two layers of the cell membrane?',['Lipid (phospholipid)','Carbohydrate (cellulose)','Protein','Nucleic acid'],'Lipid / phospholipid.',XMAS+', Q1(b)(ii)'],
+['What name is given to the bilayer that forms the basic structure of the cell membrane?',['Phospholipid bilayer','Protein bilayer','Cellulose bilayer','Nuclear envelope'],'Phospholipid bilayer.',XMAS+', Q1(b)(iii)'],
+['One micrograph shows folded inner membranes (cristae). The other shows stacks of thylakoids (grana). Which is the mitochondrion?',['The one with cristae','The one with grana','Both of them','Neither, they are both chloroplasts'],'Image A, which shows internal cristae. Image B shows thylakoids/grana of a chloroplast.',XMAS+', Q1(c)(i)'],
+['How do you justify that a cell is eukaryotic?',['It contains a membrane-bound nucleus (or membrane-bound organelles)','It has ribosomes','It has a cell membrane','It is very small'],'Eukaryotic: it contains a membrane-bound nucleus (or membrane-bound organelles).',XMAS+', Q1(e)(ii)'],
+['Name a type of microscope other than a light microscope.',['Electron microscope (transmission or scanning)','Compound microscope','Hand lens','Binocular microscope'],'Electron microscope (transmission / scanning electron microscope).',XMAS+', Q1(e)(iii)'],
+['Why might a biologist use an electron microscope to examine cells?',['Higher magnification and resolving power, so ultrastructure like ribosomes can be seen','It shows living cells moving in colour','It is cheaper and quicker to use','It does not need the specimen to be prepared'],'Higher magnification / higher resolving power (resolution) / allows viewing of ultrastructure (e.g. ribosomes, internal detail of mitochondria).',XMAS+', Q1(e)(iv)'],
+['Which structures are found in plant cells but not animal cells?',['Cell wall, chloroplasts and a large vacuole','Nucleus, ribosomes and mitochondria','Cell membrane and cytoplasm','Golgi apparatus and ER'],'Plant cells have a cellulose cell wall, chloroplasts and a large permanent vacuole. Animal cells do not.',SC,1],
+['An eyepiece lens is ×10 and the objective lens is ×40. What is the total magnification?',['×400','×50','×40','×4000'],'Total magnification = eyepiece × objective = 10 × 40 = ×400.',SC,1]
+]},
+{id:'transport',name:'Osmo the Bloated',topic:'Cell transport',color:'#3a86ff',art:'transport',tag:'Hypotonic and ready to burst.',qs:[
+['What is meant by semi-permeable in relation to membranes?',['It allows some substances or molecules to pass through but blocks others','It lets everything through','It lets nothing through','It only lets water through when energy is used'],'Allows some substances / molecules to pass through but blocks others.',TRANS+', Q1(a)'],
+['Which of these is a semi-permeable membrane found in eukaryotic cells?',['Nuclear membrane','Cell wall','Cytoplasm','Ribosome'],'Cell membrane / plasma membrane, and nuclear / mitochondrial / chloroplast membrane / tonoplast (any valid eukaryotic membrane).',TRANS+', Q1(b)'],
+['Define diffusion.',['The movement of molecules from a region of high concentration to a region of low concentration','The movement of water only across a membrane','The movement of molecules against a concentration gradient using ATP','The movement of molecules from low to high concentration'],'The movement of molecules/particles from a region of high concentration to a region of low concentration / along a concentration gradient.',TRANS+', Q1(c)'],
+['Is osmosis active or passive, and why?',['Passive: no energy needed, it moves along the concentration gradient','Active: it uses ATP','Active: it moves water against the gradient','Passive: it needs a protein pump'],'Osmosis: passive. Justification: no energy required / moves along concentration gradient.',TRANS+', Q1(d)'],
+['Is active transport active or passive, and why?',['Active: it requires energy (ATP) and moves against the concentration gradient','Passive: no energy needed','Passive: it moves down the gradient','Active: it only moves water'],'Active transport: active. Justification: requires energy (ATP) / moves against concentration gradient.',TRANS+', Q1(d)'],
+['How is osmosis different from diffusion?',['Osmosis is the movement of water specifically, across a semi-permeable membrane','Osmosis needs energy, diffusion does not','Osmosis moves solutes, diffusion moves water','There is no difference'],'Osmosis specifically involves the movement of water across a semi-permeable membrane, whereas diffusion can involve any particles and does not strictly require a membrane.',TRANS+', Q1(e)'],
+['How do root hair cells absorb minerals when there are fewer minerals in the soil than inside the root?',['They use energy (ATP) to pump minerals in against the concentration gradient','By osmosis','By simple diffusion','The cell wall pulls them in'],'The cells use energy (ATP) to pump minerals into the root against the concentration gradient.',TRANS+', Q1(f)'],
+['A red blood cell is placed in a hypotonic solution. What happens?',['Water enters the cell, so it swells and bursts (lysis)','Water leaves the cell, so it shrinks','Nothing, there is no net movement','The cell wall stops it bursting'],'Hypotonic: water enters the cell, causing it to swell and burst / undergo lysis. (Hypertonic: water leaves, so it shrinks / crenates.)',TRANS+', Q2(a)(ii)'],
+['What term describes a plant cell which has lost an excessive amount of water?',['Plasmolysed','Turgid','Lysed','Isotonic'],'Plasmolysed / flaccid.',XMAS+', Q1(d)(a)'],
+['In what conditions will water leave a plant cell?',['When it is in a hypertonic solution, one with a higher solute concentration than the cytoplasm','When it is in distilled water','When it is in a hypotonic solution','When the solution is isotonic'],'When the cell is placed in a hypertonic solution / solution of higher solute concentration (lower water concentration) than the cell cytoplasm.',XMAS+', Q1(d)(b)'],
+['What effect does a loss of water from plant cells have on the plant?',['Wilting, loss of turgor and drooping of leaves or stem','The plant grows faster','The cells burst','The leaves become more rigid'],'Wilting / loss of turgor (support) / drooping of leaves or stem.',XMAS+', Q1(d)(c)'],
+['What is meant by turgidity?',['The outward pressure of the cell contents (vacuole) against the plant cell wall','The bursting of an animal cell','The shrinking of a cell in salt water','The movement of minerals into root hairs'],'The outward pressure of the cell contents/vacuole against the plant cell wall.',TRANS+', Q4(b)'],
+['Which part of a plant cell prevents it bursting when turgid?',['Cell wall','Cell membrane','Vacuole','Nucleus'],'Cell wall.',TRANS+', Q4(d)'],
+['Potato pieces in sucrose solutions D to F lost mass. Why?',['The solutions were hypertonic, so water moved out of the potato cells by osmosis','The solutions were hypotonic, so water moved in','Sucrose moved into the potato','The potato cells were respiring'],'The solutions were hypertonic to the potato cells, so water moved out of the potato cells and into the solution by osmosis.',TRANS+', Q3(d)'],
+['How is osmosis used in food preservation?',['Salting meat or adding lots of sugar to jam draws water out of bacteria by osmosis','Freezing food stops osmosis','Adding water to food helps bacteria die','Cooking food removes the cell walls'],'Salting meat/fish or making jams (lots of sugar) draws water out of microorganisms by osmosis, killing them or preventing their growth.',TRANS+', Q3(e)'],
+['How is the percentage change in mass of a potato cylinder calculated?',['(Final mass − initial mass) ÷ initial mass × 100','(Initial mass − final mass) × 100','Final mass ÷ 100','(Final mass − initial mass) ÷ final mass'],'% mass change = (final mass − initial mass) ÷ initial mass × 100.',XMAS+', Q4(i)'],
+['On the potato graph, mass change is 0% at about 0.3 M sucrose. What does this show?',['The solution is isotonic with the potato cells, so there is no net movement of water','The potato cells are dead','All the water has left the cells','The cells are fully plasmolysed'],'At ~0.3 M (isotonic point), 0% mass change occurs where sucrose concentration equals the internal solute concentration of the potato cells: no net movement of water.',XMAS+', Q4(vi)'],
+['How does facilitated diffusion differ from active transport?',['Facilitated diffusion is passive, down the gradient through a carrier or channel protein with no ATP; active transport uses ATP to pump against the gradient','Facilitated diffusion uses ATP, active transport does not','Both need ATP','Facilitated diffusion only moves water'],'Facilitated diffusion: passive movement down a concentration gradient using a carrier/channel protein, no energy (ATP). Active transport: against a concentration gradient using a protein pump, requires energy (ATP).',XMAS+', Q1(g)(i)']
+]},
+{id:'division',name:'The Mitosis Hydra',topic:'Cell division',color:'#ff4f9a',art:'division',tag:'Hit it once, it splits in two.',qs:[
+['What is a haploid cell?',['A cell with one set of chromosomes (n), half the normal number','A cell with two sets of chromosomes (2n)','A cell with no nucleus','A cell that is dividing'],'Haploid (n): a cell containing one set of chromosomes (half the normal chromosome number).',XMAS+', Q2(a)(i)'],
+['What is a diploid cell?',['A cell with two sets of chromosomes, in homologous pairs (2n)','A cell with one set of chromosomes','A gamete','A cell with two nuclei'],'Diploid (2n): a cell containing two sets of chromosomes (homologous pairs).',XMAS+', Q2(a)(i)'],
+['State one function of mitosis in humans.',['Growth, repair or replacement of damaged cells','Making eggs and sperm','Introducing genetic variation','Halving the chromosome number'],'Mitosis: growth / repair / replacement of damaged or worn-out cells.',XMAS+', Q2(a)(ii)'],
+['State one function of meiosis in humans.',['Production of gametes (egg and sperm cells)','Repair of skin cells','Growth of bones','Making identical copies of cells'],'Meiosis: production of gametes (egg and sperm cells) / introduces genetic variation.',XMAS+', Q2(a)(ii)'],
+['What is meant by DNA replication?',['DNA makes an exact copy of itself, during interphase','DNA is broken down into amino acids','The cell divides into two','Chromosomes swap pieces'],'The process by which a DNA molecule makes an exact copy of itself (during interphase).',XMAS+', Q2(b)(i)'],
+['Why must DNA replication happen before cell division?',['So each new daughter cell gets a full, identical set of genetic information','So the cell has more energy','So the chromosome number is halved','So the cell can grow a cell wall'],'Ensures each new daughter cell receives a full, identical set of genetic information (chromosomes).',XMAS+', Q2(b)(ii)'],
+['A diploid cell has 2n = 6. What would you draw?',['6 chromosomes arranged in 3 homologous pairs','6 pairs of chromosomes (12 in total)','3 single chromosomes','2 chromosomes'],'A cell containing 6 chromosomes arranged in 3 homologous pairs (e.g. 3 pairs of differing lengths/shapes).',XMAS+', Q2(b)(iii)'],
+['Compare mitosis and meiosis: chromosome number and daughter cells.',['Mitosis: number stays the same (2n), 2 cells. Meiosis: number halved (n), 4 cells','Mitosis: halved, 4 cells. Meiosis: same, 2 cells','Both: same number, 2 cells','Mitosis: halved, 2 cells. Meiosis: same, 4 cells'],'Mitosis: chromosome number remains the same (2n), 2 daughter cells. Meiosis: halved (n), 4 daughter cells.',XMAS+', Q2(b)(iv)'],
+['How does meiosis contribute to genetic variation?',['Independent assortment of homologous chromosomes, or crossing over between chromatids','By making identical copies of cells','By doubling the chromosome number','By repairing damaged DNA'],'Independent assortment of homologous chromosomes (random orientation at the equator) or crossing over (exchange of genetic material between non-sister chromatids).',XMAS+', Q2(b)(v)'],
+['Describe one characteristic of cancer cells.',['Uncontrolled cell division (they can also spread, or metastasise)','They stop dividing completely','They have no nucleus','They only divide by meiosis'],'Uncontrolled cell division (mitosis) / loss of contact inhibition / ability to metastasise (spread) / abnormal nuclei.',XMAS+', Q2(c)(i)'],
+['Which of these is a factor linked to increased risk of cancer?',['Smoking and UV radiation','Drinking water','Regular exercise','Eating fruit'],'Smoking / carcinogens (e.g. asbestos, benzene); UV radiation / X-rays / viral infection (e.g. HPV) / inherited genetic predisposition.',XMAS+', Q2(c)(ii)'],
+['Why does early detection of cancer give better treatment outcomes?',['The tumour is smaller and has not spread (metastasised), so removal or treatment works better','Cancer cells are faster to divide early on','Early cancers cannot be seen, so they are harmless','Chemotherapy only works on large tumours'],'The tumour is smaller / has not metastasised (spread to other tissues), making surgical removal or targeted treatment much more effective.',XMAS+', Q2(c)(iii)'],
+['What is chemotherapy?',['Using chemical drugs to kill rapidly dividing cells','Physically removing the tumour','Using high-energy radiation to destroy cancer cells','Stimulating the immune system'],'Chemotherapy: use of chemical drugs to kill rapidly dividing cells. (Surgery: removal of the tumour. Radiotherapy: ionising radiation. Immunotherapy: immune system targets cancer cells.)',XMAS+', Q2(c)(iv)'],
+['Higher level: put the four stages of mitosis in order.',['Prophase, Metaphase, Anaphase, Telophase','Metaphase, Prophase, Telophase, Anaphase','Anaphase, Prophase, Metaphase, Telophase','Interphase, Prophase, Anaphase, Metaphase'],'PMAT: Prophase, Metaphase, Anaphase, Telophase.',SC,1],
+['Higher level: how is the cytoplasm divided in animal and plant cells?',['Animal cells form a cleavage furrow; plant cells form a cell plate','Animal cells form a cell plate; plant cells form a cleavage furrow','Both form a cell plate','Both form a cleavage furrow'],'Animal cells: the membrane pinches in (cleavage furrow). Plant cells: a cell plate forms between the two nuclei and becomes the new cell wall.',SC,1]
+]},
+{id:'bio',name:'The Sugar Golem',topic:'Biomolecules',color:'#b57bff',art:'bio',tag:'Six carbons of pure menace.',qs:[
+['What is the name given to a single sugar unit?',['Monosaccharide (e.g. glucose)','Polysaccharide','Disaccharide','Amino acid'],'Monosaccharide (e.g. glucose).',XMAS+', Q3(i)'],
+['What term describes a molecule formed when many single sugar units are bonded together?',['Polysaccharide (e.g. starch, glycogen, cellulose)','Monosaccharide','Disaccharide','Triglyceride'],'Polysaccharide (e.g. starch, glycogen, cellulose).',XMAS+', Q3(ii)'],
+['Which reagent is used to test for reducing sugars?',['Benedict’s solution','Iodine','Biuret reagent','Brown paper'],'Benedict’s solution / reagent.',XMAS+', Q3(iii)'],
+['What is the negative control in the reducing sugar investigation?',['Water (distilled) with Benedict’s reagent','Glucose solution with Benedict’s','7-up with Benedict’s','Benedict’s with no water bath'],'Water (distilled/deionised water) + Benedict’s reagent.',XMAS+', Q3(vi)'],
+['Name a source of error when measuring reducing sugars, and how to avoid it.',['Judging the colour by eye is subjective: use a colorimeter or a standard colour chart','Using too much glucose: use less','The test tubes are too small: use beakers','Using a water bath: heat with a Bunsen directly'],'Source of error: subjective judgement of colour change by eye / unequal heating / unequal volumes. Avoid: use a colorimeter (or standard colour chart) / heat all tubes together in the same water bath for a timed duration / measure volumes accurately.',XMAS+', Q3(vii)'],
+['How should the tubes be heated in the Benedict’s test?',['In a water bath at about 80 to 100°C: heat but do not boil','Boiled directly over a Bunsen burner','Left at room temperature','Put in the fridge'],'Test tubes placed in a water bath (80°C to 100°C) over a heat source with a thermometer. Heat only required for reducing sugar (heat but do not boil).',XMAS+', Q3(iv) and Biomolecules PowerPoint'],
+['How do you make solutions with known glucose concentrations to compare foods against?',['Serial dilution: halve the concentration each time (4%, 2%, 1%, 0.5%...)','Add a spoon of sugar to each tube','Boil the glucose','Mix glucose with iodine'],'Serial dilution: take 5 ml from the 4% tube into 5 ml of water to make 2%, then repeat to make 1%, 0.5%, 0.25%, 0.125% and 0.0625%.','Quantitative reducing sugars method (Drive)',1],
+['Which elements are found in carbohydrates?',['Carbon, hydrogen and oxygen, with hydrogen and oxygen in a 2:1 ratio','Carbon, hydrogen, oxygen and nitrogen','Carbon and hydrogen only','Carbon, oxygen and iron'],'Carbon, hydrogen and oxygen. Hydrogen and oxygen are in a 2:1 ratio. General formula Cx(H2O)y.','Biomolecules PowerPoint',1],
+['What is the formula of glucose?',['C₆H₁₂O₆','C₆H₆O₆','CO₂','C₁₂H₂₂O₁₁'],'When x = y = 6 in Cx(H2O)y we get C6H12O6 = glucose.','Biomolecules PowerPoint',1],
+['Which of these is a disaccharide?',['Sucrose','Glucose','Starch','Cellulose'],'Disaccharides: two monosaccharide units joined, e.g. sucrose, lactose, maltose. Found in table sugar, milk.','Biomolecules PowerPoint',1],
+['Give a structural role of a carbohydrate.',['Cellulose in plant cell walls','Glucose in respiration','Starch for energy storage','Glycogen in the liver'],'Structural: cellulose (plant cell walls), chitin (fungal cell walls). Metabolic: glucose in respiration. Storage: starch in plants, glycogen in animals.','Biomolecules PowerPoint',1],
+['How do animals store carbohydrate for energy?',['As glycogen','As starch','As cellulose','As chitin'],'Energy storage: starch in plants, glycogen in animals.','Biomolecules PowerPoint',1],
+['What is a triglyceride made of?',['1 glycerol and 3 fatty acids','3 glycerol and 1 fatty acid','Amino acids joined by peptide bonds','1 glycerol, 2 fatty acids and a phosphate'],'Triglyceride: 1 glycerol + 3 fatty acids. Phospholipid: 1 glycerol, 2 fatty acids + phosphate.','Biomolecules PowerPoint',1],
+['What is the difference between a fat and an oil?',['Fats are solid at room temperature, oils are liquid','Fats contain nitrogen, oils do not','Oils are carbohydrates','There is no difference'],'Fats are solid at room temperature; oils are liquid at room temperature.','Biomolecules PowerPoint',1],
+['Give a structural role of lipids.',['Phospholipids in the cell membrane','Enzymes in metabolism','Glucose in respiration','Haemoglobin in blood'],'Structural: phospholipids in the cell membrane, myelin insulates nerve cells, protection of internal organs. Metabolic: energy source for respiration.','Biomolecules PowerPoint',1],
+['Which test shows fat is present, and what is a positive result?',['Brown paper: a permanent translucent stain','Iodine: blue-black','Biuret: lilac','Benedict’s: brick red'],'Brown paper test: permanent translucent stain = fat present; no stain = fat absent.','Biomolecules PowerPoint',1],
+['Which elements do all proteins contain?',['Carbon, hydrogen, oxygen and nitrogen','Carbon, hydrogen and oxygen only','Carbon and nitrogen only','Iron and sulphur only'],'Carbon, hydrogen, oxygen, nitrogen. Some also contain sulphur, phosphorus or iron.','Biomolecules PowerPoint',1],
+['What are proteins made of?',['Amino acids joined by peptide bonds into polypeptide chains','Glucose units','Glycerol and fatty acids','Nucleotides'],'Building blocks: amino acids (20 different). They join by peptide bonds to form polypeptide chains, which fold to form functional proteins.','Biomolecules PowerPoint',1],
+['Keratin in hair and nails is which type of protein?',['Fibrous: structural role','Globular: metabolic role','An enzyme','A hormone'],'Fibrous proteins are highly twisted with mainly structural roles (keratin). Globular proteins are highly folded with mainly metabolic roles (enzymes).','Biomolecules PowerPoint',1],
+['Test for starch: reagent and positive result?',['Iodine: brown/orange to blue-black','Benedict’s: blue to brick red','Biuret: blue to lilac','Brown paper: translucent stain'],'Starch: iodine, brown/orange to blue-black.','Biomolecules PowerPoint (food tests table)',1],
+['Test for protein: reagent and positive result?',['Biuret reagent: blue to lilac','Iodine: brown to blue-black','Benedict’s: blue to brick red','Brown paper: translucent stain'],'Protein: Biuret reagent, blue to lilac.','Biomolecules PowerPoint (food tests table)',1],
+['Which food test needs heat?',['Reducing sugar (Benedict’s)','Starch (iodine)','Protein (Biuret)','Fat (brown paper)'],'Heat only required for reducing sugar (heat but do not boil).','Biomolecules PowerPoint (food tests table)',1],
+['Vitamin C: deficiency disease?',['Scurvy','Rickets','Anaemia','Goitre'],'Vitamin C (water soluble): builds connective tissue. Sources: citrus fruits, green veg. Deficiency: scurvy (soft bleeding gums, loose teeth).','Biomolecules PowerPoint',1],
+['Vitamin D: which is correct?',['Fat soluble; helps absorb calcium; deficiency causes rickets in children','Water soluble; deficiency causes scurvy','Fat soluble; needed for haemoglobin','Water soluble; found only in citrus fruit'],'Vitamin D: fat soluble, aids absorption of calcium for healthy teeth and bones. Sources: dairy, sunlight. Deficiency: rickets (children), osteomalacia (adults).','Biomolecules PowerPoint',1],
+['What is iron needed for in animals?',['Haemoglobin formation','Bone formation','Thyroid function','Chlorophyll formation'],'Iron: liver, meat, green veg. Haemoglobin formation. (Calcium: bones and teeth; iodine: thyroid; magnesium: chlorophyll in plants.)','Biomolecules PowerPoint',1],
+['Give one role of water in living things.',['A medium for cell reactions and transport of dissolved substances','It provides energy for respiration','It forms the cell wall','It is a catalyst like an enzyme'],'Water: absorbs energy (stable temperatures), medium for cell reactions, transport of dissolved substances, turgidity in plant cells, shape of the eye, amniotic fluid.','Biomolecules PowerPoint',1]
+]}
+];
+
+// ---------- picture questions ----------
+const lb=(x1,y1,x2,y2,t)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#222" stroke-width="2"/><circle cx="${x2}" cy="${y2}" r="12" fill="#ffd23f" stroke="#222" stroke-width="2"/><text x="${x2}" y="${y2+5}" text-anchor="middle" font-family="Bungee" font-size="13" fill="#222">${t}</text>`;
+const pic=(inner,vb='0 0 320 200')=>`<svg viewBox="${vb}" font-family="Nunito" fill="none" stroke-linecap="round">${inner}</svg>`;
+const chrom=(x,y,h,c,r=0)=>`<g transform="rotate(${r} ${x} ${y})" stroke="${c}" stroke-width="5"><line x1="${x-3}" y1="${y-h/2}" x2="${x+3}" y2="${y+h/2}"/><line x1="${x+3}" y1="${y-h/2}" x2="${x-3}" y2="${y+h/2}"/></g>`;
+const PICS={
+tubes:pic(`${[['#3b7dd8','A'],['#f2d43a','B'],['#f08c2a','C'],['#c0392b','D'],['#7dbb4a','E']].map(([c,t],i)=>{const x=40+i*60;return `<path d="M${x-14} 20v120a14 14 0 0 0 28 0V20" fill="#fff" stroke="#222" stroke-width="2.5"/><path d="M${x-14} 80v60a14 14 0 0 0 28 0V80z" fill="${c}"/><path d="M${x-14} 20v120a14 14 0 0 0 28 0V20" stroke="#222" stroke-width="2.5"/><text x="${x}" y="190" text-anchor="middle" font-family="Bungee" font-size="20" style="fill:#222" stroke="none">${t}</text>`}).join('')}`),
+lipids:pic(`<rect x="30" y="40" width="22" height="100" rx="4" fill="#ffd23f" stroke="#222" stroke-width="2.5"/>${[55,90,125].map(y=>`<path d="M52 ${y}h90" stroke="#555" stroke-width="7"/>`).join('')}<text x="85" y="180" text-anchor="middle" font-family="Bungee" font-size="20" style="fill:#222" stroke="none">A</text><rect x="190" y="60" width="22" height="80" rx="4" fill="#ffd23f" stroke="#222" stroke-width="2.5"/><circle cx="201" cy="38" r="16" fill="#ff8a3d" stroke="#222" stroke-width="2.5"/><path d="M201 54v6" stroke="#222" stroke-width="3"/>${[80,120].map(y=>`<path d="M212 ${y}h90" stroke="#555" stroke-width="7"/>`).join('')}<text x="245" y="180" text-anchor="middle" font-family="Bungee" font-size="20" style="fill:#222" stroke="none">B</text>`),
+animal:pic(`<ellipse cx="150" cy="100" rx="120" ry="80" fill="#fde2d6" stroke="#222" stroke-width="3"/><circle cx="140" cy="95" r="30" fill="#c9b6ff" stroke="#222" stroke-width="3"/><circle cx="146" cy="90" r="9" fill="#7b5bd6"/><ellipse cx="80" cy="130" rx="22" ry="11" fill="#ffb27a" stroke="#222" stroke-width="2"/><path d="M63 131q5-8 9 0t9 0t9 0t8 0" stroke="#222" stroke-width="1.5"/><g stroke="#222" stroke-width="3"><path d="M200 70q20-10 36 0"/><path d="M198 80q22-10 40 0"/><path d="M200 90q20-10 36 0"/></g><g fill="#222"><circle cx="190" cy="130" r="2.5"/><circle cx="198" cy="136" r="2.5"/><circle cx="206" cy="128" r="2.5"/><circle cx="100" cy="60" r="2.5"/></g>`+lb(140,95,40,30,'A')+lb(258,120,295,150,'B')+lb(80,130,30,170,'C')+lb(218,72,280,40,'D')),
+plant:pic(`<rect x="30" y="20" width="250" height="160" rx="10" fill="#d7f0c2" stroke="#222" stroke-width="6"/><rect x="40" y="30" width="230" height="140" rx="6" stroke="#222" stroke-width="2"/><rect x="95" y="50" width="130" height="95" rx="30" fill="#cde9ff" stroke="#222" stroke-width="2"/><circle cx="70" cy="60" r="18" fill="#c9b6ff" stroke="#222" stroke-width="2"/>`+[[70,140],[250,60],[245,150],[150,160]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="14" ry="7" fill="#3fa34d" stroke="#222" stroke-width="2"/><path d="M${x-8} ${y}h16" stroke="#1d5e26" stroke-width="2"/>`).join('')+lb(30,100,8,100,'A')+lb(250,60,300,30,'B')+lb(160,95,160,97,'C')+lb(70,60,20,20,'D')),
+membrane:pic(`${Array.from({length:14},(_,i)=>{const x=20+i*21;if(i>5&&i<9)return'';return `<circle cx="${x}" cy="60" r="8" fill="#ff9f7a" stroke="#222" stroke-width="2"/><path d="M${x-3} 68v30M${x+3} 68v30" stroke="#222" stroke-width="2"/><circle cx="${x}" cy="140" r="8" fill="#ff9f7a" stroke="#222" stroke-width="2"/><path d="M${x-3} 132v-30M${x+3} 132v-30" stroke="#222" stroke-width="2"/>`}).join('')}<path d="M140 40h52v120h-52z" fill="#7fc8f8" stroke="#222" stroke-width="3"/><rect x="158" y="40" width="16" height="120" fill="#fff" stroke="#222" stroke-width="2"/><path d="M166 20v20m0 120v20m-6-14l6 8 6-8" stroke="#2266cc" stroke-width="3"/>`+lb(140,100,110,185,'X')+lb(20,60,25,15,'Y')),
+organelles:pic(`<ellipse cx="80" cy="100" rx="65" ry="40" fill="#ffd0b0" stroke="#222" stroke-width="3"/><path d="M28 100q10-28 18 0t18 0t18 0t18 0t18 0" stroke="#222" stroke-width="2.5"/><text x="65" y="170" fill="#ddd" font-size="16" font-weight="800" stroke="none" style="fill:#555">Image A</text><ellipse cx="240" cy="100" rx="65" ry="40" fill="#cdeec0" stroke="#222" stroke-width="3"/>${[200,230,260].map(x=>[0,8,16,24].map(d=>`<rect x="${x}" y="${80+d}" width="20" height="6" rx="2" fill="#3fa34d" stroke="#222"/>`).join('')).join('')}<text x="215" y="170" font-size="16" font-weight="800" stroke="none" style="fill:#555">Image B</text>`),
+rbc:pic(`<circle cx="60" cy="95" r="38" fill="#e2453c" stroke="#222" stroke-width="3"/><circle cx="60" cy="95" r="16" fill="#f07a70"/><path d="${Array.from({length:16},(_,i)=>{const a=i/16*Math.PI*2,r=i%2?22:32;return(i?'L':'M')+(160+r*Math.cos(a)).toFixed(1)+' '+(95+r*Math.sin(a)).toFixed(1)}).join('')}Z" fill="#b8302a" stroke="#222" stroke-width="3"/><circle cx="260" cy="95" r="48" fill="#f06a60" stroke="#222" stroke-width="3"/>${['A','B','C'].map((t,i)=>`<text x="${60+i*100}" y="185" text-anchor="middle" font-family="Bungee" font-size="20" style="fill:#222" stroke="none">${t}</text>`).join('')}`),
+plasmo:pic(`<rect x="60" y="20" width="200" height="160" rx="8" fill="#eef6ff" stroke="#222" stroke-width="6"/><path d="M110 60q40-25 90 0q30 40 0 80q-50 20-90 0q-25-40 0-80z" fill="#cfe7b6" stroke="#222" stroke-width="2.5"/><circle cx="140" cy="95" r="12" fill="#c9b6ff" stroke="#222" stroke-width="2"/>${[[150,30],[285,100],[150,190],[35,100]].map(([x,y])=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="13" font-weight="800" style="fill:#2266cc" stroke="none">H₂O</text>`).join('')}<path d="M230 100h40m-8-6 8 6-8 6M90 100h-40m8-6-8 6 8 6" stroke="#2266cc" stroke-width="3"/>`),
+plants:pic(`<rect x="20" y="160" width="100" height="25" fill="#a0522d" stroke="#222" stroke-width="2"/><path d="M70 160V40" stroke="#2f7d32" stroke-width="6"/><path d="M70 80q-40-10-45-30q30 0 45 25M70 110q40-10 45-30q-30 0-45 25M70 60q25-25 35-30" fill="#5cb85c" stroke="#222" stroke-width="2"/><rect x="200" y="160" width="100" height="25" fill="#a0522d" stroke="#222" stroke-width="2"/><path d="M250 160q0-60-30-80" stroke="#7a9b3a" stroke-width="6"/><path d="M228 98q-30 10-30 45q20-10 30-40M240 120q30 5 30 40q-25-10-30-36M220 80q-10 20-30 30" fill="#a8c070" stroke="#222" stroke-width="2"/>${['A','B'].map((t,i)=>`<text x="${70+i*180}" y="25" text-anchor="middle" font-family="Bungee" font-size="20" style="fill:#222" stroke="none">${t}</text>`).join('')}`),
+inducedfit:pic([0,115,230].map((o,k)=>`<rect x="${o+8}" y="100" width="90" height="60" rx="24" fill="#ff9f43" stroke="#222" stroke-width="2.5"/>`+(k==1?`<path d="M${o+36} 100q0 26 17 26t17-26" fill="#4dabf7" stroke="#222" stroke-width="2.5"/>`:`<rect x="${o+38}" y="98" width="30" height="20" fill="#fbfaf4" stroke="#222" stroke-width="2.5"/><path d="M${o+38} 100h30" stroke="#fbfaf4" stroke-width="4"/>`)+(k==0?`<rect x="${o+40}" y="45" width="26" height="26" rx="3" fill="#4dabf7" stroke="#222" stroke-width="2.5"/><path d="M${o+53} 76v14m-5-5 5 5 5-5" stroke="#222" stroke-width="2"/>`:'')+(k==2?`<path d="M${o+30} 50l14 0-3 14h-11zM${o+64} 40h14l-3 14h-11z" fill="#4dabf7" stroke="#222" stroke-width="2"/>`:'')+(k<2?`<path d="M${o+100} 130h12m-5-5 5 5-5 5" stroke="#222" stroke-width="2.5"/>`:'')+`<text x="${o+53}" y="190" text-anchor="middle" font-size="13" font-weight="800" style="fill:#333" stroke="none">${['Substrate','X','Products'][k]}</text>`).join('')+lb(53,108,20,40,'A'),'0 0 330 200'),
+metaphase:pic(`<ellipse cx="160" cy="100" rx="120" ry="80" fill="#ffe3ef" stroke="#222" stroke-width="3"/><path d="M50 100Q160 30 270 100Q160 170 50 100" stroke="#999" stroke-width="1.5"/><path d="M50 100h220" stroke="#999" stroke-width="1.5"/><path d="M160 25v150" stroke="#888" stroke-width="1.5" stroke-dasharray="5 5"/>${[50,80,120,150].map((y,i)=>chrom(160,y,26,['#d6336c','#d6336c','#1c7ed6','#1c7ed6'][i],90)).join('')}`),
+anaphase:pic(`<ellipse cx="160" cy="100" rx="130" ry="75" fill="#ffe3ef" stroke="#222" stroke-width="3"/><path d="M40 100Q160 40 280 100Q160 160 40 100" stroke="#999" stroke-width="1.5"/>${[60,85,115,140].map((y,i)=>{const c=['#d6336c','#d6336c','#1c7ed6','#1c7ed6'][i];return `<path d="M120 ${y}l-18 ${100-y>0?6:-6}M120 ${y}l-14 ${100-y>0?-8:8}M200 ${y}l18 ${100-y>0?6:-6}M200 ${y}l14 ${100-y>0?-8:8}" stroke="${c}" stroke-width="5"/>`}).join('')}<path d="M135 100h-20m5-5-5 5 5 5M185 100h20m-5-5 5 5-5 5" stroke="#222" stroke-width="2"/>`),
+cellplate:pic(`<rect x="40" y="30" width="240" height="140" rx="6" fill="#d7f0c2" stroke="#222" stroke-width="5"/><circle cx="100" cy="100" r="22" fill="#c9b6ff" stroke="#222" stroke-width="2"/><circle cx="220" cy="100" r="22" fill="#c9b6ff" stroke="#222" stroke-width="2"/>${Array.from({length:10},(_,i)=>`<circle cx="160" cy="${45+i*12}" r="4" fill="#8a6d3b" stroke="#222"/>`).join('')}`),
+diploid:pic(`${[0,1,2].map(k=>`<circle cx="${55+k*105}" cy="90" r="48" fill="#fff4d6" stroke="#222" stroke-width="3"/><text x="${55+k*105}" y="170" text-anchor="middle" font-family="Bungee" font-size="20" style="fill:#222" stroke="none">${'ABC'[k]}</text>`).join('')}${[[30,24,'#d6336c'],[42,24,'#d6336c'],[55,16,'#1c7ed6'],[67,16,'#1c7ed6'],[80,34,'#2f9e44'],[92,34,'#2f9e44']].map(([x,h,c])=>chrom(x-12,90,h,c)).join('')}${[[140,24,'#d6336c'],[160,16,'#1c7ed6'],[180,34,'#2f9e44']].map(([x,h,c])=>chrom(x,90,h,c)).join('')}${[0,1,2,3,4,5].map(i=>chrom(232+(i%3)*14,72+Math.floor(i/3)*36,22,'#d6336c')).join('')}`)
+};
+
+const PICS_BIO=1;
+const PICQS={
+bio:[
+['After the Benedict’s test, which tube is the negative control?',['A','B','D','E'],'A (blue): no reducing sugar, no colour change.',XMAS+', Q3(viii)',0,'tubes'],
+['Which tube has the highest concentration of reducing sugars?',['D','C','B','E'],'D (red / brick-red).',XMAS+', Q3(viii)',0,'tubes'],
+['Which tube shows a low concentration of reducing sugars?',['E','D','C','A'],'E (green).',XMAS+', Q3(viii)',0,'tubes'],
+['Which molecule is a phospholipid?',['B','A','Both','Neither'],'Phospholipid: 1 glycerol, 2 fatty acids + phosphate (B). Triglyceride: 1 glycerol + 3 fatty acids (A).','Biomolecules PowerPoint',1,'lipids']
+],
+enzymes:[
+['In the diagram, what is formed at stage X?',['The enzyme-substrate complex','The product','A denatured enzyme','A new enzyme'],'Induced fit: the substrate binds, the active site moulds around it forming an enzyme-substrate complex, then products are released and the enzyme returns to its original shape.',XMAS+', Q5(c)(iv)',0,'inducedfit'],
+['Name the part of the enzyme labelled A.',['Active site','Substrate','Product','Ribosome'],'Active site: the part of the enzyme that changes shape slightly to match the substrate.','Enzymes PowerPoint (keyword recap)',0,'inducedfit']
+],
+cell:[
+['Which letter labels the mitochondrion?',['C','A','B','D'],'C is the mitochondrion (folded inner membrane). A is the nucleus, B the cell membrane, D the Golgi apparatus.',SC,1,'animal'],
+['Which letter labels the structure that controls the activities of the cell?',['A','B','C','D'],'A, the nucleus. Marking scheme Q1(e)(i): arrow pointing to the large dark circular organelle in the centre of the cell.',XMAS+', Q1(e)(i)',0,'animal'],
+['In this plant cell, which letter is where photosynthesis takes place?',['B','A','C','D'],'B, the chloroplast. A is the cell wall, C the vacuole, D the nucleus.',SC,1,'plant'],
+['Name the protein labelled X in the cell membrane.',['Channel or carrier (transport) protein','Phospholipid','Cellulose','Ribosome'],'Channel protein / carrier protein / transport protein / intrinsic (integral) protein.',XMAS+', Q1(b)(i)',0,'membrane'],
+['Layer Y is made of which type of biomolecule?',['Phospholipid (lipid)','Protein','Carbohydrate','DNA'],'Lipid / phospholipid. The bilayer is the phospholipid bilayer.',XMAS+', Q1(b)(ii)',0,'membrane'],
+['Which image shows a mitochondrion?',['Image A','Image B','Both','Neither'],'Image A, which shows internal cristae. Image B shows thylakoids/grana of a chloroplast.',XMAS+', Q1(c)(i)',0,'organelles']
+],
+transport:[
+['Which red blood cell was placed in a hypertonic solution?',['B','A','C','None of them'],'Hypertonic: water leaves the cell (3m), causing it to shrink / crenate (3m). A is normal (isotonic), C has swollen (hypotonic).',TRANS+', Q2(a)',0,'rbc'],
+['Cell C has swollen. What will happen if it stays in this solution?',['Water keeps entering and it bursts (lysis), as it has no cell wall','It will shrink back to normal','A cell wall will stop it bursting','Nothing, it is isotonic'],'If C is hypotonic: water enters the cell (3m), causing it to swell and burst / undergo lysis (3m).',TRANS+', Q2(a)(ii)',0,'rbc'],
+['What term describes the plant cell shown?',['Plasmolysed','Turgid','Lysed','Crenated'],'Plasmolysed / flaccid.',XMAS+', Q1(d)(a)',0,'plasmo'],
+['Which plant has turgid cells?',['A','B','Both','Neither'],'The upright plant, whose swollen cells push against their walls, is turgid. Turgor provides support and holds leaves flat for photosynthesis.',TRANS+', Q4(a) and (c)',0,'plants']
+],
+division:[
+['Which cell is diploid with 2n = 6?',['A','B','C','None of them'],'A cell containing 6 chromosomes arranged in 3 homologous pairs (pairs of differing lengths/shapes).',XMAS+', Q2(b)(iii)',0,'diploid'],
+['Higher level: which stage of mitosis is shown?',['Metaphase','Prophase','Anaphase','Telophase'],'Metaphase: chromosomes line up on the equator of the spindle.',SC,1,'metaphase'],
+['Higher level: which stage of mitosis is shown?',['Anaphase','Metaphase','Prophase','Telophase'],'Anaphase: chromatids are pulled apart to opposite poles by the spindle fibres.',SC,1,'anaphase'],
+['Higher level: is this a plant or animal cell dividing, and how can you tell?',['Plant: a cell plate is forming between the two nuclei','Animal: a cleavage furrow is forming','Animal: it has no cell wall','Plant: the membrane is pinching in'],'Plant cells form a cell plate, which becomes the new cell wall. Animal cells pinch in with a cleavage furrow.',SC,1,'cellplate']
+]
+};
+
+// ---------- graph challenges ----------
+const MU='Made-up practice data written for this game';
+const GRAPHS={
+enzymes:[{title:'Effect of pH on catalase',intro:'Catalase was added to hydrogen peroxide at different pH values. Plot rate of enzyme activity against pH.',x:'pH',y:'Rate (cm³/min)',xs:[4,6,8,10,12],ys:[0.5,0.7,1.1,0.6,0],xmin:3,xmax:13,ymin:0,ymax:1.2,step:0.1,tick:0.2,tol:0.1,src:XMAS+', Q5(a)',
+ follow:[
+ ['Use your graph: what is the optimum pH for catalase?',['pH 8','pH 6','pH 10','pH 4'],'pH 8 (accept 7.8 to 8.2 depending on the curve peak).',XMAS+', Q5(a)(iii)'],
+ ['Why is the rate 0 at pH 12?',['The enzyme is denatured: the active site changes shape so hydrogen peroxide cannot bind','The substrate was used up','The enzyme is working too fast to measure','Oxygen cannot form at pH 12'],'Extreme alkaline pH denatures the enzyme (breaks bonds holding its 3D tertiary structure), changing the shape of the active site so hydrogen peroxide can no longer bind.',XMAS+', Q5(a)(iv)'],
+ ['Which axis should pH go on, and why?',['The x-axis, because it is the independent variable','The y-axis, because it is the dependent variable','The x-axis, because it is the dependent variable','Either axis is fine'],'X-axis labelled pH (independent variable); y-axis labelled rate of enzyme activity (cm³/min).',XMAS+', Q5(a)(i)']
+ ]},
+ {title:'Effect of temperature on catalase',intro:'Celery (catalase) was added to hydrogen peroxide at different temperatures and the volume of foam in 2 minutes was measured. Plot volume of foam against temperature.',x:'Temperature (°C)',y:'Foam (cm³)',xs:[5,20,40,60],ys:[6,14,24,4],xmin:0,xmax:65,ymin:0,ymax:30,step:1,tick:5,tol:1,src:'Method from the Enzymes PowerPoint. The numbers are made-up sample data, as the class results sheet was blank',sc:1,
+ follow:[
+ ['From your graph, what is the optimum temperature?',['About 40°C','5°C','20°C','60°C'],'The optimum temperature is where the rate is highest, about 40°C here. Human enzymes work best at 37°C.','Enzymes PowerPoint',1],
+ ['Why does the rate fall sharply at 60°C?',['The enzyme denatures: its shape is permanently changed and it can no longer bind the substrate','The molecules have less kinetic energy','The celery dissolves','The foam evaporates'],'Above certain temperatures enzymes lose their shape (denatured) and can no longer bind to their substrate, so the rate of reaction falls.','Enzymes PowerPoint',1],
+ ['What is the control in this experiment?',['The same set-up with no celery added','Celery at 40°C','Boiled hydrogen peroxide','A different pH buffer'],'Control: no celery added to experiment.','Enzymes PowerPoint',1]
+ ]},
+ {title:'Effect of substrate concentration',intro:'Celery (catalase) was added to hydrogen peroxide of different concentrations. Plot the rate of oxygen production against substrate concentration.',x:'Hydrogen peroxide (%)',y:'Rate (cm³/min)',xs:[0,1,2,3,4,5],ys:[0,8,14,18,19,19],xmin:-0.5,xmax:5.5,ymin:0,ymax:20,step:1,tick:5,tol:1,src:MU,sc:1,
+ follow:[
+ ['Why does the rate increase from 0% to 3%?',['More substrate molecules collide with active sites, forming more enzyme-substrate complexes','The enzyme is being denatured','The temperature rises','More enzyme is made'],'As substrate concentration increases, rate of reaction increases.','Enzymes PowerPoint (substrate concentration)',1],
+ ['Why does the graph level off at 4% to 5%?',['Saturation point: all the active sites are occupied, so extra substrate cannot be used','The enzyme has been used up','The substrate is denatured','The pH has changed'],'The reaction reaches a maximum rate called the saturation point, when all active sites are occupied by substrate molecules. Adding more substrate will not increase the rate because there are no free active sites left.','Enzymes PowerPoint (substrate concentration)',1],
+ ['At 5% hydrogen peroxide, what would increase the rate further?',['Adding more enzyme (more celery)','Adding more hydrogen peroxide','Boiling the celery','Lowering the pH to 2'],'At saturation the active sites are the limit, so more enzyme means more active sites and a faster rate.','Enzymes PowerPoint (enzyme and substrate concentration)',1]
+ ]},
+ {title:'Effect of enzyme concentration',intro:'Different masses of celery were added to the same volume of hydrogen peroxide. Plot the volume of foam in 2 minutes against mass of celery.',x:'Mass of celery (g)',y:'Foam (cm³)',xs:[1,2,3,4,5],ys:[6,11,17,22,24],xmin:0,xmax:5.5,ymin:0,ymax:30,step:1,tick:5,tol:1,src:MU,sc:1,
+ follow:[
+ ['What is the independent variable?',['Mass of celery (enzyme concentration)','Volume of foam','Volume of hydrogen peroxide','Time'],'Independent variable: enzyme concentration (mass of celery). Dependent variable: volume of foam produced per 2 minutes.','Enzyme concentration results table (Drive)',1],
+ ['Why does more celery give more foam?',['More active sites are available, so more enzyme-substrate complexes form','The celery adds extra hydrogen peroxide','The celery raises the temperature','The celery changes the pH'],'As enzyme concentration increases, more active sites become available for the substrate to bind to, leading to more enzyme-substrate complexes, which increases the rate of reaction.','Enzymes PowerPoint (enzyme concentration)',1],
+ ['Why does the graph start to level off at 5 g?',['The substrate is becoming limited','The enzyme is denatured','There is too much foam to measure','Celery has no more catalase'],'If the substrate is limited the rate of reaction will eventually level off.','Enzymes PowerPoint (enzyme concentration)',1]
+ ]},
+ {title:'Pepsin and pH',intro:'Pepsin was used to digest egg white at different pH values. Plot the rate of digestion against pH.',x:'pH',y:'Rate (units/min)',xs:[1,2,3,4,5,6],ys:[8,15,9,4,1,0],xmin:0,xmax:7,ymin:0,ymax:16,step:1,tick:2,tol:1,src:MU,sc:1,
+ follow:[
+ ['What is the optimum pH for pepsin?',['pH 2','pH 7','pH 4','pH 1'],'Pepsin is an enzyme in the stomach that works best at pH 2.','Enzymes PowerPoint (pH)',1],
+ ['Pepsin works in which part of the body?',['The stomach','The mouth','The blood','The small intestine'],'Exception: pepsin, an enzyme in the stomach, works best at pH 2. Most enzymes work at pH 6 to 8.','Enzymes PowerPoint (pH)',1],
+ ['Does pepsin work over a narrow or wide pH range?',['Narrow: outside it the enzyme loses its shape and is denatured','Wide: it works the same at every pH','Wide: pH has no effect on enzymes','Narrow: because pepsin is a carbohydrate'],'Enzymes work over a very narrow pH range (narrow peak). Outside this they lose shape and get denatured.','Enzymes PowerPoint (pH)',1]
+ ]},
+ {title:'Heat denaturation',intro:'Normal celery, boiled celery (100°C for 10 minutes) and no celery were each added to hydrogen peroxide. Make a bar chart of the foam produced in 2 minutes.',x:'Set-up',y:'Foam (cm³)',xs:['Unboiled celery','Boiled celery','No celery'],ys:[22,1,0],cat:1,ymin:0,ymax:25,step:1,tick:5,tol:1,src:MU+'. Method from the Enzymes PowerPoint',sc:1,
+ follow:[
+ ['Why did the boiled celery make almost no foam?',['Boiling denatured the catalase: its shape changed permanently so it cannot bind hydrogen peroxide','Boiling removed the hydrogen peroxide','Boiled celery has more catalase','The boiled celery was too cold'],'A denatured enzyme has lost its shape and can no longer bind to its substrate. Its folded shape is permanently changed.','Enzymes PowerPoint (denaturation)',1],
+ ['What is the "no celery" tube for?',['It is the control, showing hydrogen peroxide alone makes no foam','It is the independent variable','It denatures the enzyme','It keeps the temperature constant'],'Control: no celery added to experiment.','Enzymes PowerPoint (denaturation)',1],
+ ['How was the temperature kept constant while the reaction ran?',['All tubes were placed in the same water bath','By boiling all of them','By adding pH buffer','By using more celery'],'Place all in a water bath for 5 minutes (keeps temperature constant). The pH buffer keeps the pH constant.','Enzymes PowerPoint (denaturation)',1]
+ ]}],
+transport:[{title:'Osmosis in potato cylinders',intro:'Potato cylinders were left in sucrose solutions for 30 minutes. Plot the percentage change in mass against sucrose concentration.',x:'Sucrose (M)',y:'% mass change',xs:[0,0.2,0.4,0.6,0.8,1.0],ys:[18,5,-4,-10,-16,-16],xmin:-0.1,xmax:1.1,ymin:-20,ymax:20,step:1,tick:5,tol:2,src:XMAS+', Q4. Values read off the exam chart (0.6 M is approximate)',
+ follow:[
+ ['Use your graph: at what concentration is there no net movement of water?',['About 0.3 M','0.0 M','0.6 M','1.0 M'],'At ~0.3 M (isotonic point): 0% mass change, where sucrose concentration equals the internal solute concentration of the potato cells.',XMAS+', Q4(vi)'],
+ ['Why did the cylinders in 0.0 M gain mass?',['The solution was hypotonic, so water moved into the cells by osmosis','Sucrose moved into the cells','The solution was hypertonic','The cells were respiring'],'0.0 M to 0.2 M (hypotonic): water moves into the potato cells by osmosis from higher water concentration outside to lower inside, across a selectively permeable membrane.',XMAS+', Q4(vi)'],
+ ['Why does the mass loss level off at 0.8 to 1.0 M?',['The cells are fully plasmolysed, so they cannot lose much more water','The potato starts absorbing sucrose','Osmosis speeds up','The cells burst'],'Plateau (0.8 to 1.0 M): rate of mass loss levels off around −16% as the cells become fully plasmolysed.',XMAS+', Q4(vi)'],
+ ['What are the independent and dependent variables?',['Independent: sucrose concentration. Dependent: % change in mass','Independent: % change in mass. Dependent: sucrose concentration','Independent: time. Dependent: temperature','Independent: potato size. Dependent: sucrose concentration'],'Independent: concentration of sucrose solution (M). Dependent: percentage change in mass of potato cylinders (%).',XMAS+', Q4(ii)']
+ ]},
+ {title:'Potato in salt solutions',intro:'Potato cylinders were left in salt solutions for 30 minutes. Plot the % change in mass against salt concentration.',x:'Salt (%)',y:'% mass change',xs:[0,2,4,6,8],ys:[12,2,-6,-11,-14],xmin:-0.5,xmax:8.5,ymin:-15,ymax:15,step:1,tick:5,tol:1,src:MU,sc:1,
+ follow:[
+ ['Use your graph: roughly what salt concentration is isotonic with the potato cells?',['About 2.5%','0%','6%','8%'],'Where the line crosses 0% change in mass there is no net movement of water, about 2.5% here.',TRANS+', Q3(c) (same idea)',1],
+ ['In which solutions did water move into the potato?',['0% and 2%','4%, 6% and 8%','Only 8%','None of them'],'A gain in mass means water moved in by osmosis, because those solutions were hypotonic (more dilute) to the potato cells.',TRANS+', Q2(a) (same idea)',1],
+ ['How was the independent variable changed?',['By making salt solutions of different concentrations','By cutting different sizes of potato','By changing the temperature','By changing the time'],'By making / using solutions of different molarities or percentage concentrations (e.g. 0%, 2%, 4%, 8%).',TRANS+', Q5(b)']
+ ]},
+ {title:'Visking tubing model cell',intro:'Visking tubing was filled with sucrose solution, tied, and placed in a beaker of water. Plot its mass every 10 minutes.',x:'Time (min)',y:'Mass (g)',xs:[0,10,20,30,40,50],ys:[10,10.8,11.5,12.1,12.5,12.6],xmin:-5,xmax:55,ymin:9,ymax:13,step:0.1,tick:0.5,tol:0.1,src:MU,sc:1,
+ follow:[
+ ['Why does the mass of the tubing increase?',['Water moves in by osmosis, from the higher water concentration outside to the lower inside','Sucrose moves in from the water','Sucrose leaves the tubing','The tubing absorbs heat'],'Osmosis: movement of water from high water concentration to low water concentration across a semi-permeable membrane.',TRANS+', Q1(e) (same idea)',1],
+ ['Why does the mass increase more slowly after 30 minutes?',['The concentration gradient gets smaller as water enters','The tubing becomes fully permeable','The sucrose is used up by respiration','Osmosis needs energy that runs out'],'As water moves in, the solution inside becomes more dilute, so the difference in concentration (gradient) falls and osmosis slows.','Written for this game',1],
+ ['What does the Visking tubing represent?',['A semi-permeable membrane, like a cell membrane','A cell wall','A ribosome','A protein pump'],'Visking tubing is semi-permeable: it lets small molecules like water through but not large ones like sucrose, like a cell membrane.',TRANS+', Q1(a) (same idea)',1]
+ ]},
+ {title:'Temperature and osmosis',intro:'Potato cylinders were placed in distilled water at different temperatures for 30 minutes. Plot the % gain in mass against temperature.',x:'Temperature (°C)',y:'% mass gain',xs:[10,20,30,40],ys:[4,7,10,13],xmin:5,xmax:45,ymin:0,ymax:15,step:1,tick:5,tol:1,src:MU,sc:1,
+ follow:[
+ ['Why does osmosis happen faster at higher temperatures?',['Water molecules have more kinetic energy, so they move faster','The membrane becomes fully permeable','The potato makes more water','Osmosis needs ATP, which is made faster'],'Higher temperature gives molecules more kinetic energy, so they move across the membrane faster.','Written for this game',1],
+ ['Name a factor that must be kept constant in this experiment.',['Size (surface area) of the potato cylinders','Temperature','% gain in mass','The thermometer reading'],'Factors kept constant: temperature (here it is the variable!), volume of solution, time in the solution, surface area / size of potato pieces, variety/age of potato.',TRANS+', Q5(c)'],
+ ['How should the potato be prepared before weighing?',['Cut equal-sized cylinders with a cork borer and blot them dry','Boil them first','Peel and mash them','Leave them in salt overnight'],'Cut the potato into equal-sized cylinders using a cork borer / scalpel, and dry the pieces with a paper towel before taking their initial mass.',TRANS+', Q5(d)']
+ ]}],
+division:[{title:'Onion root tip cells',intro:'A student counted 100 cells in an onion root tip and recorded the stage each was in. Make a bar chart of the number of cells in each stage.',x:'Stage',y:'Number of cells',xs:['Interphase','Prophase','Metaphase','Anaphase','Telophase'],ys:[80,10,4,2,4],cat:1,ymin:0,ymax:90,step:1,tick:10,tol:2,src:'Made-up sample data, as no cell-division data was in the Drive folder',sc:1,
+ follow:[
+ ['Which stage do cells spend the most time in?',['Interphase','Prophase','Metaphase','Anaphase'],'Interphase: the cell is not dividing. It grows and replicates its DNA.','Cell Division success criteria',1],
+ ['What happens to the DNA during interphase?',['It replicates, making an exact copy of itself','It is halved','It is broken down','It leaves the nucleus'],'DNA replication: the DNA molecule makes an exact copy of itself (during interphase), so each daughter cell gets a full identical set.',XMAS+', Q2(b)(i)-(ii)']
+ ]}],
+cell:[],
+bio:[{title:'Colorimeter readings for glucose',intro:'A colorimeter measured the absorbance of glucose solutions after the Benedict’s test. Plot absorbance against glucose concentration.',x:'Glucose (%)',y:'Absorbance',xs:[0,0.5,1,2,3,4],ys:[0,0.15,0.3,0.55,0.75,0.9],xmin:-0.2,xmax:4.2,ymin:0,ymax:1,step:0.05,tick:0.2,tol:0.05,src:MU,sc:1,
+ follow:[
+ ['Apple juice gave an absorbance of 0.3. Use your graph: what is its glucose concentration?',['About 1%','About 0.3%','About 3%','About 4%'],'Read across from 0.3 on the absorbance axis to the line, then down: about 1% glucose.','Written for this game',1],
+ ['Why is a colorimeter better than judging the colour by eye?',['It gives an objective number, so it removes the error of judging colour by eye','It makes the reaction faster','It means you do not need a control','It heats the tubes'],'Source of error: subjective judgement of colour change by eye. How to avoid: use a colorimeter (or standard colour chart).',XMAS+', Q3(vii)'],
+ ['What should the 0% glucose tube contain?',['Water and Benedict’s reagent: the negative control','Glucose and iodine','Nothing at all','Starch solution'],'Negative control: water (distilled) + Benedict’s reagent.',XMAS+', Q3(vi)']
+ ]}]
+};
+
+const $=id=>document.getElementById(id);
+const MAXH=5,HIT=8;
+let save={};try{save=JSON.parse(localStorage.getItem('ebb-save')||'{}')}catch(e){}
+const store=()=>{try{localStorage.setItem('ebb-save',JSON.stringify(save))}catch(e){}};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let S=null;
+
+// graph drawing
+const GW=600,GH=340,GL=70,GR=580,GT=20,GB=280;
+const gx=(g,i)=>g.cat?GL+(i+.5)*(GR-GL)/g.xs.length:GL+(g.xs[i]-g.xmin)/(g.xmax-g.xmin)*(GR-GL);
+const gy=(g,v)=>GB-(v-g.ymin)/(g.ymax-g.ymin)*(GB-GT);
+const fmt=v=>Math.round(v*100)/100;
+function graphSVG(g,user,mode){
+  let s=`<svg viewBox="0 0 ${GW} ${GH}" class="graph" font-family="Nunito"><rect width="${GW}" height="${GH}" fill="#fbfaf4"/>`;
+  for(let v=g.ymin;v<=g.ymax+1e-9;v+=g.step){const y=gy(g,v),maj=Math.abs(Math.round(v/g.tick)*g.tick-v)<1e-9;s+=`<line x1="${GL}" x2="${GR}" y1="${y}" y2="${y}" stroke="${maj?'#c7c3b0':'#ece8da'}" stroke-width="1"/>`;if(maj)s+=`<text x="${GL-8}" y="${y+4}" text-anchor="end" font-size="13" fill="#333">${fmt(v)}</text>`}
+  g.xs.forEach((x,i)=>{const X=gx(g,i);s+=`<line x1="${X}" x2="${X}" y1="${GT}" y2="${GB}" stroke="#e2ddcc"/><text x="${X}" y="${GB+18}" text-anchor="middle" font-size="13" fill="#333">${x}</text>`});
+  if(g.ymin<0)s+=`<line x1="${GL}" x2="${GR}" y1="${gy(g,0)}" y2="${gy(g,0)}" stroke="#333" stroke-width="1.5"/>`;
+  s+=`<line x1="${GL}" y1="${GT}" x2="${GL}" y2="${GB}" stroke="#333" stroke-width="2"/><line x1="${GL}" y1="${GB}" x2="${GR}" y2="${GB}" stroke="#333" stroke-width="2"/>`;
+  s+=`<text x="${(GL+GR)/2}" y="${GH-8}" text-anchor="middle" font-size="15" font-weight="800" fill="#222">${g.x}</text><text transform="translate(18 ${(GT+GB)/2}) rotate(-90)" text-anchor="middle" font-size="15" font-weight="800" fill="#222">${g.y}</text>`;
+  const draw=(vals,col,dash,cls)=>{const pts=vals.map((v,i)=>v==null?null:[gx(g,i),gy(g,v)]);
+    if(g.cat){const w=(GR-GL)/g.xs.length*.55;return pts.map((p,i)=>p?`<rect x="${p[0]-w/2}" y="${Math.min(p[1],gy(g,0))}" width="${w}" height="${Math.abs(gy(g,0)-p[1])}" fill="${cls?cls[i]:col}" fill-opacity="${dash?.25:.8}" stroke="${col}" stroke-width="2" ${dash?'stroke-dasharray="6 4"':''}/>`:'').join('')}
+    const seg=pts.filter(Boolean);let o='';if(seg.length>1)o+=`<polyline points="${seg.map(p=>p.join(',')).join(' ')}" stroke="${col}" stroke-width="2.5" fill="none" ${dash?'stroke-dasharray="6 4"':''}/>`;
+    return o+pts.map((p,i)=>p?`<circle cx="${p[0]}" cy="${p[1]}" r="${dash?5:7}" fill="${cls?cls[i]:col}" stroke="#222" stroke-width="1.5"/>`:'').join('')};
+  if(mode==='true')s+=draw(g.ys,'#e8590c');
+  else if(mode==='result'){const cls=user.map((v,i)=>v!=null&&Math.abs(v-g.ys[i])<=g.tol+1e-9?'#2f9e44':'#e03131');s+=draw(user,'#555',0,cls)+draw(g.ys,'#e8590c',1)}
+  else s+=draw(user,'#1c7ed6');
+  return s+'</svg>';
+}
+
+function deckFor(b){
+  const mc=shuffle(b.qs.concat(PICQS[b.id]||[])).map(q=>({k:'mc',q}));
+  const gs=shuffle(GRAPHS[b.id]||[]);
+  gs.forEach((g,j)=>mc.splice(Math.min(mc.length,2+j*5),0,{k:'plot',g}));
+  return mc;
+}
+
+function esc(t){return String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')}
+function cqHTML(q,n,picHTML){return `<div class="cq"><span class="src">${n}</span>${picHTML?'<div class="pic">'+picHTML+'</div>':''}<div class="q">${esc(q[0])}</div><ol>${q[1].map((o,k)=>`<li class="${k?'':'ok'}">${esc(o)}${k?'':' ✓'}</li>`).join('')}</ol><div class="ms"><h4>Marking scheme</h4><p>${esc(q[2])}</p><span class="src${q[4]?' guess':''}">Source: ${esc(q[3])}</span></div></div>`}
+function check(){
+  S=null;
+  ['menu','fight','end','board'].forEach(id=>$(id).classList.add('hidden'));$('back').classList.remove('hidden');
+  let h='<div class="intro">Every question in the game, grouped by boss. The answer with a ✓ is the right one (the game shuffles the order). Sources in <span class="guess">orange</span> were written by me from your success criteria or use made-up data, so they are the ones to double-check.</div>';
+  BOSSES.forEach(b=>{
+    let n=0;h+=`<h2 style="color:${b.color}">${esc(b.topic)}: ${esc(b.name)}</h2>`;
+    b.qs.forEach(q=>h+=cqHTML(q,'Question '+(++n)));
+    (PICQS[b.id]||[]).forEach(q=>h+=cqHTML(q,'Picture question '+(++n),PICS[q[5]]));
+    (GRAPHS[b.id]||[]).forEach(g=>{
+      h+=`<div class="cq"><span class="src">Graph challenge</span><div class="q">${esc(g.title)}: ${esc(g.intro)}</div><div class="scroll plot"><table><tr><th>${esc(g.x)}</th>${g.xs.map(x=>'<td>'+esc(x)+'</td>').join('')}</tr><tr><th>${esc(g.y)}</th>${g.ys.map(y=>'<td>'+y+'</td>').join('')}</tr></table></div><div class="pic">${graphSVG(g,g.ys,'true')}</div><span class="src${g.sc?' guess':''}">Source: ${esc(g.src)}. A point counts as right if it is within ${g.tol} of the correct value.</span></div>`;
+      g.follow.forEach(q=>h+=cqHTML([q[0],q[1],q[2],q[3],q[4]||g.sc],'Graph follow-up '+(++n)));
+    });
+  });
+  $('check').innerHTML=h;$('check').classList.remove('hidden');window.scrollTo(0,0);
+}
+
+function menu(){
+  S=null;$('check').classList.add('hidden');$('board').classList.add('hidden');
+  $('menu').classList.remove('hidden');$('fight').classList.add('hidden');$('end').classList.add('hidden');$('back').classList.add('hidden');
+  if(typeof weakBtn==='function')try{weakBtn()}catch(e){}
+  $('bosses').innerHTML=BOSSES.map((b,i)=>{const r=save[b.id],n=b.qs.length+(PICQS[b.id]||[]).length,ng=(GRAPHS[b.id]||[]).length;return `<button class="card" style="--c:${b.color}" data-i="${i}">${SVG[b.art](b.color)}<h3>${i+1}. ${b.name}</h3><span class="t">${b.topic} · ${n} questions${ng?' · '+ng+' graph'+(ng>1?'s':'')+' to plot':''} · ${b.tag}</span><span class="st" style="color:${r?'var(--good)':'var(--mute)'}">${r?'Defeated · best '+r+'% accuracy':'Not yet defeated'}${(save.scores||{})[b.id]?' · high score '+save.scores[b.id].toLocaleString():''}</span></button>`}).join('');
+}
+
+function start(i){
+  const b=i==='weak'?{id:'weak',name:'The Mistake Mimic',topic:'Weak spots',color:'#ff5a5f',art:'weak',qs:weakList()}:BOSSES[i];
+  if(!b.qs.length)return menu();$('check').classList.add('hidden');$('board').classList.add('hidden');
+  S={i,b,deck:deckFor(b),n:0,hp:100,hearts:MAXH,streak:0,right:0,asked:0,missed:[],answered:false,score:0,best:0,pu:{ff:1,heal:1},hitv:i==='weak'?Math.max(8,Math.ceil(100/b.qs.length)):HIT};shown=0;$('score').textContent='0';
+  document.documentElement.style.setProperty('--boss',b.color);
+  $('menu').classList.add('hidden');$('end').classList.add('hidden');$('fight').classList.remove('hidden');$('back').classList.remove('hidden');
+  $('bname').textContent=b.name;$('qtopic').textContent=b.topic;
+  $('bsvg').innerHTML=SVG[b.art](b.color).replace('<svg','<svg class="boss"');$('bwrap').className='';
+  hud();ask();
+}
+
+function hud(){
+  $('bhp').style.width=Math.max(0,S.hp)+'%';
+  const w=$('bwrap');w.classList.toggle('dmg1',S.hp<=66&&S.hp>33);w.classList.toggle('dmg2',S.hp<=33);w.classList.toggle('low',S.hp<=33);
+  $('hearts').innerHTML=Array.from({length:MAXH},(_,k)=>`<span class="${k<S.hearts?'':'gone'}">♥</span>`).join('');
+  $('combo').textContent=S.streak>=3?'Combo ×'+S.streak:'';
+}
+
+function resetPanels(){$('ms').classList.add('hidden');$('next').classList.add('hidden');$('plot').classList.add('hidden');$('opts').innerHTML='';$('qpic').innerHTML='';$('qpic').classList.add('hidden')}
+
+function ask(){
+  if(S.n>=S.deck.length){S.deck=deckFor(S.b);S.n=0}
+  const it=S.deck[S.n];S.answered=false;resetPanels();S.asked++;
+  $('qcount').textContent=it.k==='plot'?'Graph challenge':'Question '+S.asked;
+  if(it.k==='plot')return plot(it.g);
+  const q=it.q;S.cur=q;S.t0=performance.now();
+  $('qtext').textContent=q[0];
+  const p=q[5];
+  if(p){$('qpic').innerHTML=typeof p==='function'?p():PICS[p];$('qpic').classList.remove('hidden')}
+  const opts=shuffle(q[1].map((t,k)=>({t,ok:k===0})));
+  $('opts').innerHTML=opts.map((o,k)=>`<button class="opt" data-ok="${o.ok?1:0}"><kbd>${k+1}</kbd><span></span></button>`).join('');
+  [...$('opts').children].forEach((el,k)=>el.querySelector('span').textContent=opts[k].t);
+  $('opts').firstElementChild.focus({preventScroll:true});pups();
+}
+
+function plot(g){
+  S.g=g;S.user=g.xs.map(()=>null);S.cur=null;
+  $('qtext').textContent=g.title+': '+g.intro;
+  $('plot').classList.remove('hidden');
+  $('ptable').innerHTML=`<table><tr><th>${g.x}</th>${g.xs.map(x=>`<td>${x}</td>`).join('')}</tr><tr><th>${g.y}</th>${g.ys.map(y=>`<td>${y}</td>`).join('')}</tr></table>`;
+  $('pinputs').innerHTML=g.xs.map((x,i)=>`<label>${x}<input type="number" inputmode="decimal" step="${g.step}" data-i="${i}"></label>`).join('');
+  $('pcheck').disabled=false;
+  redraw();pups();
+}
+function redraw(mode){$('pgraph').innerHTML=graphSVG(S.g,S.user,mode||'edit');$('pcheck').textContent=S.user.every(v=>v!=null)?'Check my graph':'Plot all '+S.g.xs.length+' points ('+S.user.filter(v=>v!=null).length+' done)'}
+function setPoint(i,v){const g=S.g;v=Math.max(g.ymin,Math.min(g.ymax,Math.round(v/g.step)*g.step));S.user[i]=fmt(v);const inp=$('pinputs').querySelector(`[data-i="${i}"]`);if(inp)inp.value=S.user[i];redraw()}
+
+function checkPlot(){
+  if(!S||S.answered||!S.g)return;
+  if(S.user.some(v=>v==null)){pop('Plot every point!','#ffd23f');return}
+  S.answered=true;$('pcheck').disabled=true;
+  const g=S.g,good=S.user.filter((v,i)=>Math.abs(v-g.ys[i])<=g.tol+1e-9).length,n=g.xs.length;
+  redraw('result');
+  const svg=$('bsvg').firstElementChild;
+  if(good*2>=n){const dmg=good*5;S.hp-=dmg;S.right++;hurtBoss(dmg,true);addScore(good*50+(good===n?150:0),good===n?'PERFECT GRAPH':'GRAPH ATTACK')}
+  else{S.hearts--;S.streak=0;S.missed.push([g.title+': plot the graph',0,'Correct values: '+g.xs.map((x,i)=>x+' → '+g.ys[i]).join(', ')]);bossAttack();pop('OUCH -♥','#ff5a5f')}
+  hud();
+  $('mshead').textContent=`${good} of ${n} points correct`+(good===n?'. Perfect graph!':'');
+  $('mstext').textContent='Green points are right, red are off. The orange dashed line is the correct graph. Marking scheme for graphs: label both axes with units, use even scales, plot every point accurately and join them up.';
+  $('mssrc').textContent='Source: '+g.src;$('mssrc').className='src'+(g.sc?' guess':'');
+  $('ms').classList.remove('hidden');
+  S.deck.splice(S.n+1,0,...g.follow.map(q=>({k:'mc',q:[q[0],q[1],q[2],q[3],q[4]||g.sc,()=>graphSVG(g,g.ys,'true')]})));
+  showNext();
+}
+
+function anim(el,c,ms){el.classList.remove(c);void el.offsetWidth;el.classList.add(c);clearTimeout(el['t'+c]);el['t'+c]=setTimeout(()=>el.classList.remove(c),ms)}
+function hurtBoss(dmg,big){
+  const w=$('bwrap');anim(w,'hurt',600);anim($('bhp'),'flashbar',450);if(big)anim($('stage'),'quake',400);
+  const sl=document.createElement('div');sl.className='slash';w.appendChild(sl);setTimeout(()=>sl.remove(),600);
+  if(big){const s2=document.createElement('div');s2.className='slash b';w.appendChild(s2);setTimeout(()=>s2.remove(),700)}
+  const n=big?16:10;for(let k=0;k<n;k++){const p=document.createElement('i');p.className='spark';const a=Math.PI*2*k/n+Math.random()*.4,r=70+Math.random()*70;p.style.setProperty('--dx',Math.cos(a)*r+'px');p.style.setProperty('--dy',Math.sin(a)*r+'px');p.style.setProperty('--c',k%3?'#ffd23f':(k%2?'#fff':S.b.color));w.appendChild(p);setTimeout(()=>p.remove(),800)}
+  if(S.hp<=0){setTimeout(()=>{w.classList.add('ko');pop('K.O.!','#ffd23f',1)},350)}
+}
+function bossAttack(){anim($('bwrap'),'lunge',550);const st=$('stage');st.classList.remove('flash');void st.offsetWidth;st.classList.add('flash')}
+let shown=0,raf=0;
+function addScore(pts,label){
+  S.score+=pts;const d=document.createElement('div');d.className='float sc';d.textContent='+'+pts+(label?' '+label:'');$('stage').appendChild(d);setTimeout(()=>d.remove(),1000);
+  cancelAnimationFrame(raf);const from=shown,to=S.score,t0=performance.now();
+  const step=t=>{const k=Math.max(0,Math.min(1,(t-t0)/600));shown=Math.round(from+(to-from)*k);$('score').textContent=shown.toLocaleString();if(k<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step);
+}
+function pop(txt,col,big){const d=document.createElement('div');d.className='float'+(big?' big':'');d.textContent=txt;d.style.color=col;$('stage').appendChild(d);setTimeout(()=>d.remove(),1000)}
+
+function answer(btn){
+  if(!S||S.answered||!S.cur)return;S.answered=true;
+  const ok=btn.dataset.ok==='1',q=S.cur;
+  [...$('opts').children].forEach(el=>{el.disabled=true;if(el.dataset.ok==='1')el.classList.add('right')});
+  const svg=$('bsvg').firstElementChild;
+  if(ok){
+    S.right++;S.streak++;const dmg=S.hitv+(S.streak>=3?4:0);markWeak(q,false);S.hp-=dmg;
+    const mult=Math.min(3,1+(S.streak-1)*.5),secs=(performance.now()-S.t0)/1000,fast=secs<10?Math.round(50*(10-secs)/10):0;
+    hurtBoss(dmg,S.streak>=3);addScore(Math.round(100*mult)+fast,S.streak>=3?'COMBO ×'+mult:(fast>25?'FAST!':''));
+  }else{
+    btn.classList.add('wrong');S.streak=0;S.hearts--;S.missed.push(q);markWeak(q,true);
+    bossAttack();pop('OUCH -♥','#ff5a5f');
+  }
+  hud();
+  $('mshead').textContent=ok?'Correct! Marking scheme says':'Not quite. Marking scheme says';
+  $('mstext').textContent=q[2];
+  $('mssrc').textContent='Source: '+q[3];$('mssrc').className='src'+(q[4]?' guess':'');
+  $('ms').classList.remove('hidden');
+  showNext();
+}
+function showNext(){
+  pups();
+  const over=S.hp<=0||S.hearts<=0;
+  $('next').textContent=over?(S.hp<=0?'Finish the boss →':'See results →'):'Next →';
+  $('next').classList.remove('hidden');$('next').focus({preventScroll:true});
+}
+
+function next(){
+  if(!S||!S.answered)return;
+  if(S.hp<=0||S.hearts<=0)return finish();
+  S.n++;ask();
+}
+
+function finish(){
+  const won=S.hp<=0,acc=Math.round(100*S.right/S.asked),b=S.b;
+  if(won&&b.id!=='weak'&&(!save[b.id]||acc>save[b.id])){save[b.id]=acc}
+  const bonus=won?S.hearts*200:0,total=S.score+bonus;save.scores=save.scores||{};const weak=b.id==='weak',prev=weak?0:(save.scores[b.id]||0),isBest=!weak&&total>prev;if(isBest)save.scores[b.id]=total;store();if(isBest)sendScores();
+  $('fight').classList.add('hidden');$('end').classList.remove('hidden');
+  const i=S.i,nxt=typeof i==='number'?BOSSES[i+1]:null;
+  const uniq=[...new Set(S.missed)];
+  $('endbox').innerHTML=`${SVG[b.art](won?'#555a80':b.color)}<h2 style="color:${won?'var(--good)':'var(--bad)'}">${won?'Boss defeated!':'You were defeated'}</h2><p class="score" style="font-size:34px;margin:6px 0">${total.toLocaleString()} points</p><p>${S.right} right out of ${S.asked} · ${acc}% accuracy${won?' · hearts bonus +'+bonus:''}<br>${b.id==='weak'?(weakList().length?weakList().length+' weak spots left to fix':'<b style="color:var(--gold)">All weak spots fixed!</b>'):(isBest?'<b style="color:var(--gold)">New best score!</b>':'Best: '+prev.toLocaleString())}</p><div class="actions"><button class="btn" id="again">${won?'Fight again':'Try again'}</button>${won&&nxt?`<button class="btn" id="nextboss" style="background:${nxt.color}">Next boss: ${nxt.topic} →</button>`:''}<button class="btn alt" id="tomenu">All bosses</button><button class="btn alt" id="copysc">Copy my score</button></div><textarea id="sctext" class="hidden" readonly rows="2" style="width:100%;max-width:520px;font:inherit;margin-top:10px;border-radius:10px;padding:8px;background:#0f1124;color:var(--ink)"></textarea><div class="review" id="rev"></div>`;
+  $('endbox').querySelector('svg').style.cssText='width:100%;max-width:280px;height:180px';
+  const rev=$('rev');
+  if(uniq.length){const h=document.createElement('h3');h.textContent='Revise these';h.style.color='var(--gold)';rev.appendChild(h);
+    uniq.forEach(q=>{const d=document.createElement('div');const t=document.createElement('b');t.textContent=q[0];const p=document.createElement('span');p.textContent=q[2];d.append(t,p);rev.appendChild(d)})}
+  const line=`${pname()||'(no name)'} | ${b.topic}: ${b.name} | ${won?'Defeated':'Lost'} | ${total} points | ${S.right}/${S.asked} right (${acc}%) | ${new Date().toLocaleDateString()}`;
+  $('copysc').onclick=async()=>{const ta=$('sctext');ta.value=line;ta.classList.remove('hidden');ta.select();let ok=false;try{await navigator.clipboard.writeText(line);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(e2){}}$('copysc').textContent=ok?'Copied! Paste it to your teacher':'Copy the text below'};
+  $('again').onclick=()=>start(i);$('tomenu').onclick=menu;
+  if($('nextboss'))$('nextboss').onclick=()=>start(i+1);
+}
+
+$('bosses').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)start(+c.dataset.i)});
+$('opts').addEventListener('click',e=>{const o=e.target.closest('.opt');if(o)answer(o)});
+$('next').addEventListener('click',next);
+$('back').addEventListener('click',menu);
+$('checkbtn').addEventListener('click',check);
+$('pcheck').addEventListener('click',checkPlot);
+$('pinputs').addEventListener('change',e=>{const t=e.target;if(!S||S.answered||t.value==='')return;setPoint(+t.dataset.i,parseFloat(t.value))});
+$('pgraph').addEventListener('pointerdown',e=>{
+  if(!S||S.answered||!S.g)return;const svg=$('pgraph').querySelector('svg');if(!svg)return;
+  const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(svg.getScreenCTM().inverse());
+  const g=S.g;let bi=0,bd=1e9;g.xs.forEach((x,i)=>{const d=Math.abs(gx(g,i)-p.x);if(d<bd){bd=d;bi=i}});
+  if(bd>60||p.y<GT-10||p.y>GB+10)return;
+  setPoint(bi,g.ymin+(GB-p.y)/(GB-GT)*(g.ymax-g.ymin));
+});
+document.addEventListener('keydown',e=>{
+  if($('fight').classList.contains('hidden')||!S)return;
+  if(e.target.tagName==='INPUT')return;
+  if(!S.answered&&S.cur&&/^[1-4]$/.test(e.key)){const o=$('opts').children[+e.key-1];if(o){e.preventDefault();answer(o)}}
+  else if(S.answered&&e.key==='Enter'){e.preventDefault();next()}
+});
+// ---------- weak spots ----------
+const ALLQ={};
+BOSSES.forEach(b=>{b.qs.concat(PICQS[b.id]||[]).forEach(q=>ALLQ[q[0]]=q);(GRAPHS[b.id]||[]).forEach(g=>g.follow.forEach(q=>ALLQ[q[0]]=[q[0],q[1],q[2],q[3],q[4]||g.sc,()=>graphSVG(g,g.ys,'true')]))});
+const weakList=()=>Object.keys(save.weak||{}).filter(t=>ALLQ[t]).map(t=>ALLQ[t]);
+function markWeak(q,wrong){save.weak=save.weak||{};if(wrong)save.weak[q[0]]=1;else delete save.weak[q[0]];store()}
+function weakBtn(){const n=weakList().length;$('weakbtn').textContent=n?`Weak-spot mode: fight the ${n} question${n>1?'s':''} you got wrong`:'Weak-spot mode: no mistakes saved yet';$('weakbtn').disabled=!n}
+$('weakbtn').addEventListener('click',()=>start('weak'));
+// ---------- power-ups ----------
+function pups(){if(!S)return;const mc=!!S.cur&&!S.answered;$('pu5050').disabled=!S.pu.ff||!mc;$('puheal').disabled=!S.pu.heal||S.answered||S.hearts>=MAXH;$('pu5050').textContent='50/50'+(S.pu.ff?'':' (used)');$('puheal').textContent='Heal +♥'+(S.pu.heal?'':' (used)')}
+$('pu5050').addEventListener('click',()=>{if(!S||!S.pu.ff||!S.cur||S.answered)return;S.pu.ff=0;shuffle([...$('opts').children].filter(o=>o.dataset.ok!=='1')).slice(0,2).forEach(o=>{o.disabled=true;o.classList.add('gone')});pop('50/50!','#ffd23f');pups()});
+$('puheal').addEventListener('click',()=>{if(!S||!S.pu.heal||S.hearts>=MAXH)return;S.pu.heal=0;S.hearts++;hud();pop('+♥ HEALED','#3ddc84');pups()});
+// ---------- leaderboard ----------
+let DB=null,UID=null,OWNER=false;
+const pname=()=>($('pname').value||'').trim().slice(0,24);
+try{$('pname').value=localStorage.getItem('ebb-name')||''}catch(e){}
+$('pname').addEventListener('change',()=>{try{localStorage.setItem('ebb-name',pname())}catch(e){}sendScores()});
+(async()=>{try{
+  if(!window.claude||!window.claude.use)return;
+  const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
+  if(!db||!user)return;
+  DB=db;UID=await user.id();OWNER=(await user.isOwner())||false;
+  if(OWNER)$('lbbtn').classList.remove('hidden');
+  sendScores();
+}catch(e){}})();
+async function sendScores(){
+  if(!DB||!UID)return;const sc=save.scores||{};if(!Object.keys(sc).length)return;
+  const total=BOSSES.reduce((a,b)=>a+(sc[b.id]||0),0);
+  try{await DB.doc('scores/'+UID).set({name:pname()||'Player',scores:sc,total,at:Date.now()})}catch(e){}
+}
+async function board(){
+  S=null;['menu','fight','end','check'].forEach(id=>$(id).classList.add('hidden'));$('back').classList.remove('hidden');
+  const el=$('board');el.classList.remove('hidden');el.innerHTML='<div class="intro">Loading scores…</div>';
+  let rows=[];
+  try{const snap=await DB.collection('scores').get();rows=snap.docs.map(d=>d.data())}catch(e){el.innerHTML='<div class="intro">Could not load the leaderboard. Try again in a moment.</div>';return}
+  rows.sort((a,b)=>(b.total||0)-(a.total||0));
+  const num=v=>typeof v==='number'?v.toLocaleString():'–';
+  el.innerHTML=`<h2 style="color:var(--gold);font-size:30px">Leaderboard</h2><div class="intro">Only you can see this page. Each player's best score for each boss is added up for their total. Scores come in from anyone you've shared the game with who can contribute to it (not people with view-only access).</div>`+
+   (rows.length?`<div class="scroll"><table><tr><th>#</th><th>Player</th><th>Total</th>${BOSSES.map(b=>`<th>${esc(b.topic)}</th>`).join('')}</tr>${rows.map((r,k)=>`<tr><td>${k+1}</td><td>${esc(r.name||'Player')}</td><td class="n">${num(r.total)}</td>${BOSSES.map(b=>`<td>${num((r.scores||{})[b.id])}</td>`).join('')}</tr>`).join('')}</table></div>`:'<div class="intro">No scores yet. Beat a boss and yours will show up here.</div>');
+  window.scrollTo(0,0);
+}
+$('lbbtn').addEventListener('click',board);
+
+menu();
+}
+</script>
+</body>
+</html>
